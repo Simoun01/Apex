@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { HOME_SLIDES, SLIDE_CTA_PRIMARY, SLIDE_CTA_SECONDARY } from '../../data/homeSlides';
 import { useHVACStore } from '../../store/useHVACStore';
-import { tr } from '../../i18n/tr';
+import { isZh, tr } from '../../i18n/tr';
 
 /* ============================================================================
    Home hero slider.
@@ -39,6 +39,10 @@ export function HomeHeroSlider() {
   const storeReduce = useHVACStore((s) => s.reduceMotion);
   const prefersReduce = useReducedMotion();
   const reduce = Boolean(storeReduce || prefersReduce);
+
+  // Re-render when the language changes, and pick the Chinese copy when set.
+  useHVACStore((st) => st.language);
+  const zh = isZh();
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -91,12 +95,14 @@ export function HomeHeroSlider() {
     >
       {HOME_SLIDES.map((s, i) => {
         const on = i === index;
+        // Chinese visitors read the slide's own translated copy.
+        const t = zh ? s.zh : s;
         return (
           <article
             key={s.id}
             className={`hs-slide${on ? ' is-on' : ''}`}
             aria-roledescription="slide"
-            aria-label={`${i + 1} / ${total}: ${s.badge}`}
+            aria-label={`${i + 1} / ${total}: ${zh ? s.zh.badge : s.badge}`}
             aria-hidden={!on}
             inert={!on || undefined}
           >
@@ -108,21 +114,21 @@ export function HomeHeroSlider() {
             <div className="hs-body">
               <p className="hs-badge">
                 <i aria-hidden="true" />
-                {s.badge}
+                {t.badge}
               </p>
               {/* The first slide carries the page's h1; the rest are plain text. */}
               {i === 0 ? (
                 <h1 className="hs-h">
-                  <span>{s.line1}</span>
-                  <span className={s.line2Accent ? 'hs-h-accent' : undefined}>{s.line2}</span>
+                  <span>{t.line1}</span>
+                  <span className={s.line2Accent ? 'hs-h-accent' : undefined}>{t.line2}</span>
                 </h1>
               ) : (
                 <p className="hs-h" role="presentation">
-                  <span>{s.line1}</span>
-                  <span className={s.line2Accent ? 'hs-h-accent' : undefined}>{s.line2}</span>
+                  <span>{t.line1}</span>
+                  <span className={s.line2Accent ? 'hs-h-accent' : undefined}>{t.line2}</span>
                 </p>
               )}
-              <p className="hs-sub">{s.body}</p>
+              <p className="hs-sub">{t.body}</p>
               <div className="hs-cta">
                 <button type="button" className="hs-btn hs-btn--solid" onClick={() => setQuoteModalOpen(true)}>
                   {tr(SLIDE_CTA_PRIMARY, 'Mag-book ng Serbisyo', '预约服务')}
@@ -145,7 +151,7 @@ export function HomeHeroSlider() {
             type="button"
             role="tab"
             aria-selected={i === index}
-            aria-label={`${i + 1} / ${total}: ${s.badge}`}
+            aria-label={`${i + 1} / ${total}: ${zh ? s.zh.badge : s.badge}`}
             className={`hs-dot${i === index ? ' is-on' : ''}`}
             style={{ '--hs-ms': `${SLIDE_MS}ms` } as CSSProperties}
             onClick={() => go(i)}

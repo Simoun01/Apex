@@ -521,4 +521,21 @@ export const ZH: Record<string, string> = {
   'Inverter compressor': '变频压缩机',
   'Service valves': '检修阀',
   'Commissioning Readings': '调试读数',
+
+  /* ── Added with the photographic hero, Our Products and the new footer ── */
+  'Apex Mechanical & Cooling highlights': 'Apex Mechanical & Cooling 精选',
+  'Choose a slide': '选择幻灯片',
+  'Previous slide': '上一张',
+  'Next slide': '下一张',
+  'Social and contact links': '社交与联系方式',
+  'Illustration of a portable air conditioner': '移动式空调示意图',
+  'Filter products': '筛选产品',
+  'view specs and the 3D model': '查看规格与 3D 模型',
+  'View specs · 3D & parts': '查看规格 · 3D 与部件',
+  'Indicative total of every part in this unit': '本机全部部件的参考总额',
+  'View specs and the 3D model, assembled or exploded': '查看规格与 3D 模型（整机或爆炸图）',
+  'Home': '首页',
+  'About Us': '关于我们',
+  'Products': '产品',
+  'Contact Us': '联系我们',
 };

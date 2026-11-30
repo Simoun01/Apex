@@ -11,7 +11,7 @@ import { useHVACStore } from '../../store/useHVACStore';
 import { getShot, subscribeShots } from '../scene/shotStore';
 import type { Shot } from '../scene/ProductStudio';
 import type { InspectTarget } from './AirconInspector';
-import { tr } from '../../i18n/tr';
+import { isZh, tr } from '../../i18n/tr';
 
 const AirconInspector = lazy(() => import('./AirconInspector'));
 const ProductStudio = lazy(() => import('../scene/ProductStudio'));
@@ -77,6 +77,9 @@ function CardArt({ card }: { card: ProductCard }) {
 
 export function OurProductsSection() {
   const setQuoteModalOpen = useHVACStore((s) => s.setQuoteModalOpen);
+  // Re-render on a language switch, and read the Chinese card copy when set.
+  useHVACStore((s) => s.language);
+  const zh = isZh();
   const [filter, setFilter] = useState<ProductFilter>('all');
   const [inspecting, setInspecting] = useState<InspectTarget | null>(null);
   // Card renders start after the hero's room renders, so only one off-screen
@@ -132,7 +135,7 @@ export function OurProductsSection() {
               className={`op-filter${filter === f.id ? ' is-on' : ''}`}
               onClick={() => setFilter(f.id)}
             >
-              {f.label}
+              {zh ? f.zh : f.label}
             </button>
           ))}
         </div>
@@ -140,16 +143,17 @@ export function OurProductsSection() {
         <div className="op-grid">
           {cards.map((card) => {
             const tally = card.model ? unitTally(card.model.kind, card.model.variant) : null;
+            const c = zh ? card.zh : card;
             return (
               <article key={card.id} className="op-card">
-                <span className={`op-badge op-badge--${card.badgeTone}`}>{card.badge}</span>
+                <span className={`op-badge op-badge--${card.badgeTone}`}>{c.badge}</span>
 
                 {card.model ? (
                   <button
                     type="button"
                     className="op-media op-media--btn"
                     onClick={(e) => open(card, e)}
-                    aria-label={`${card.name} — ${tr('view specs and the 3D model', 'tingnan ang specs at 3D model')}`}
+                    aria-label={`${c.name} — ${tr('view specs and the 3D model', 'tingnan ang specs at 3D model')}`}
                   >
                     <CardArt card={card} />
                     <span className="op-hover">
@@ -164,12 +168,12 @@ export function OurProductsSection() {
                 )}
 
                 <div className="op-body">
-                  <h3 className="op-name">{card.name}</h3>
-                  <p className="op-blurb">{card.blurb}</p>
+                  <h3 className="op-name">{c.name}</h3>
+                  <p className="op-blurb">{c.blurb}</p>
 
                   <ul className="op-chips">
-                    {card.chips.map((c) => (
-                      <li key={c}>{c}</li>
+                    {c.chips.map((chip) => (
+                      <li key={chip}>{chip}</li>
                     ))}
                   </ul>
 

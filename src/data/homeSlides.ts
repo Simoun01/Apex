@@ -23,6 +23,8 @@ export interface HomeSlide {
   body: string;
   /** Photograph behind the slide; defaults to /hero/<id>.jpg */
   photo?: string;
+  /** Simplified Chinese for this slide. Shown when the visitor picks 中文. */
+  zh: { badge: string; line1: string; line2: string; body: string };
 }
 
 export const HOME_SLIDES: HomeSlide[] = [
@@ -33,6 +35,12 @@ export const HOME_SLIDES: HomeSlide[] = [
     line2: 'installed right.',
     line2Accent: true,
     body: 'Quiet, energy-saving inverter split-types fitted cleanly into modern living spaces — neat piping, no mess.',
+    zh: {
+      badge: '变频分体式 · 客厅',
+      line1: '清凉舒适，',
+      line2: '安装到位。',
+      body: '安静省电的变频分体机，干净利落地融入现代居家空间 —— 管线整齐，不留杂乱。',
+    },
   },
   {
     id: 'bedroom',
@@ -40,6 +48,12 @@ export const HOME_SLIDES: HomeSlide[] = [
     line1: 'Sleep cool all night,',
     line2: 'pay less every month.',
     body: 'Whisper-quiet bedroom units with sleep mode and smart temperature control for restful nights.',
+    zh: {
+      badge: '壁挂变频机 · 卧室',
+      line1: '整夜清凉入睡，',
+      line2: '每月电费更省。',
+      body: '超静音卧室机型，配睡眠模式与智能温控，让每一夜都睡得安稳。',
+    },
   },
   {
     id: 'clean-installs',
@@ -47,6 +61,12 @@ export const HOME_SLIDES: HomeSlide[] = [
     line1: 'Neat work',
     line2: 'you can see.',
     body: 'Level mounting, hidden piping and tidy finishing — every unit tested before we leave your home.',
+    zh: {
+      badge: '整洁安装 · 现代住宅',
+      line1: '看得见的',
+      line2: '用心工艺。',
+      body: '水平安装、隐藏走管、收口整洁 —— 每台机组都经测试合格后我们才离开。',
+    },
   },
 ];
 
