@@ -668,25 +668,80 @@ export interface ModelProps {
   motionRef?: MotionRef;
   /** Show the paired outdoor condenser next to wall / floor units (inspector) */
   companion?: boolean;
+  /** Which TCL series this unit is, so the cabinet size and finish match it */
+  styleId?: string;
+  /** The selected model's net dimensions as the data sheet prints them,
+   *  "777 × 201 × 250" (L × W × H in mm). Overrides the series default, so a
+   *  2.5 HP cabinet is visibly bigger than a 1 HP one. */
+  sizeMm?: string;
 }
+
+/* ── Wall-split finishes ────────────────────────────────────────────────────
+   One TCL series differs from the others in more than a label: Obsidian+ is a
+   black mirror-glass cabinet, smaller than the white series, with a backlit
+   segment display instead of the FreshIN dial. `WALL_STYLES` carries the cabinet
+   size (TCL's own net dimensions) and the finish for each series.
+   ──────────────────────────────────────────────────────────────────────── */
+
+export interface WallStyle {
+  /** Net dimensions in metres: width, height, depth */
+  w: number;
+  h: number;
+  d: number;
+  /** Panel colour; defaults to the brand body when absent */
+  body?: string;
+  trim?: string;
+  /** Mirror glass: near-zero roughness, full clearcoat, dark reflective face */
+  mirror?: boolean;
+  /** Which readout the panel carries */
+  display: 'dial' | 'segment';
+  /** Colour of the TCL badge against that panel */
+  badge: 'red' | 'light';
+}
+
+export const WALL_STYLES: Record<string, WallStyle> = {
+  // CoolPro FreshIN 3.0 — 920 × 313 × 208, white, circular display
+  freshin3: { w: 0.92, h: 0.313, d: 0.208, display: 'dial', badge: 'red' },
+  // CoolPro VoxIN — 808 × 305 × 209
+  voxin: { w: 0.808, h: 0.305, d: 0.209, display: 'dial', badge: 'red' },
+  // CoolPro BreezeIN+ — 790 × 275 × 192
+  'breezein-plus': { w: 0.79, h: 0.275, d: 0.192, display: 'segment', badge: 'red' },
+  // CoolPro BreezeIN — 790 × 275 × 192
+  breezein: { w: 0.79, h: 0.275, d: 0.192, display: 'segment', badge: 'red' },
+  // CoolPro Obsidian+ — 777 × 250 × 201, black mirror glass, segment readout
+  'obsidian-plus': {
+    w: 0.777,
+    h: 0.25,
+    d: 0.201,
+    body: '#0c0e12',
+    trim: '#23262c',
+    mirror: true,
+    display: 'segment',
+    badge: 'light',
+  },
+};
+
+export const DEFAULT_WALL_STYLE = WALL_STYLES.freshin3;
 
 /* ── Wall-mounted split ── */
 
-function useWallShell() {
+function useWallShell(w = 0.92, h = 0.313, d = 0.208) {
   return useMemo(() => {
     const s = new THREE.Shape();
-    // side profile: x = depth (z), y = height
-    // TCL CoolPro: 313 mm tall, 208 mm deep, with the soft full-width
-    // front radius and the long chamfered outlet along the bottom edge.
-    s.moveTo(-0.075, -0.1565);
-    s.lineTo(0.028, -0.1565);
-    s.lineTo(0.098, -0.09);
-    s.quadraticCurveTo(0.133, 0.0, 0.126, 0.105);
-    s.quadraticCurveTo(0.12, 0.1565, 0.072, 0.1565);
-    s.lineTo(-0.075, 0.1565);
+    // Side profile in TCL's own proportions: x = depth (z), y = height, with
+    // the soft full-width front radius and the chamfered outlet along the base.
+    const hy = h / 2;
+    const back = -d * 0.36;
+    const front = back + d;
+    s.moveTo(back, -hy);
+    s.lineTo(back + d * 0.5, -hy);
+    s.lineTo(front - d * 0.17, -hy * 0.575);
+    s.quadraticCurveTo(front, 0.0, front - d * 0.034, hy * 0.67);
+    s.quadraticCurveTo(front - d * 0.063, hy, front - d * 0.26, hy);
+    s.lineTo(back, hy);
     s.closePath();
     return new THREE.ExtrudeGeometry(s, {
-      depth: 0.92,
+      depth: w,
       bevelEnabled: true,
       bevelThickness: 0.015,
       bevelSize: 0.008,
@@ -694,11 +749,38 @@ function useWallShell() {
       bevelSegments: 8,
       curveSegments: 36,
     });
-  }, []);
+  }, [w, h, d]);
 }
 
-function WallModel({ brand, motionRef, companion }: ModelProps) {
-  const shell = useWallShell();
+function WallModel({ brand, motionRef, companion, styleId, sizeMm }: ModelProps) {
+  const base = (styleId && WALL_STYLES[styleId]) || DEFAULT_WALL_STYLE;
+  // The data sheet prints L × W × H; W is the depth of a wall cabinet.
+  const st = useMemo(() => {
+    const n = sizeMm?.match(/(\d+)\s*[×x]\s*(\d+)\s*[×x]\s*(\d+)/);
+    if (!n) return base;
+    return { ...base, w: +n[1] / 1000, d: +n[2] / 1000, h: +n[3] / 1000 };
+  }, [base, sizeMm]);
+  const shell = useWallShell(st.w, st.h, st.d);
+  const face = st.body ?? brand.body;
+  const edge = st.trim ?? brand.trim;
+  // Obsidian+ is a mirror-glass cabinet: almost no roughness, a full clearcoat
+  // and a touch of metalness, so the room reflects off the front the way it
+  // does on the real panel. The white series keep their soft satin finish.
+  const panelMat = st.mirror ? (
+    <meshPhysicalMaterial
+      color={face}
+      roughness={0.035}
+      metalness={0.22}
+      clearcoat={1}
+      clearcoatRoughness={0.016}
+      reflectivity={1}
+      envMapIntensity={2.1}
+      sheen={0}
+    />
+  ) : (
+    <meshPhysicalMaterial color={face} roughness={0.24} clearcoat={0.85} clearcoatRoughness={0.12} sheen={0.2} sheenColor="#ffffff" />
+  );
+  const badgeColor = st.badge === 'light' ? '#dfe3e8' : brand.accent;
   useEffect(() => () => shell.dispose(), [shell]);
   const flap = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -774,31 +856,72 @@ function WallModel({ brand, motionRef, companion }: ModelProps) {
 
       {/* Front cover (outer shell) */}
       <Part id="panel" en="Front panel & Gentle Wind deflector" tl="Front panel at Gentle Wind deflector" dir={[0, 0.05, 1]} dist={0.68} at={[-0.25, 0.2, 0.12]}>
-        <mesh geometry={shell} rotation={[0, -Math.PI / 2, 0]} position={[0.46, 0, 0]} castShadow receiveShadow>
-          <meshPhysicalMaterial color={brand.body} roughness={0.24} clearcoat={0.85} clearcoatRoughness={0.12} sheen={0.2} sheenColor="#ffffff" />
+        <mesh geometry={shell} rotation={[0, -Math.PI / 2, 0]} position={[st.w / 2, 0, 0]} castShadow receiveShadow>
+          {panelMat}
         </mesh>
         {/* Top intake grille */}
-        <Fins count={74} size={[0.004, 0.003, 0.12]} gap={0.0118} p={[0, 0.158, 0.0]} color={brand.trim} metal={0} rough={0.6} />
-        {/* FreshIN 3.0 circular display, set into the right of the panel */}
-        <group position={[0.3, 0.012, 0.1255]}>
-          <mesh>
-            <cylinderGeometry args={[0.038, 0.038, 0.004, 40]} />
-            <meshPhysicalMaterial color="#eef1f5" roughness={0.3} clearcoat={0.8} />
-          </mesh>
-          <mesh position={[0, 0, 0.0028]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.002, 40]} />
-            <meshPhysicalMaterial color="#0a0f1a" roughness={0.06} clearcoat={1} />
-          </mesh>
-          {/* set-point readout */}
-          <mesh position={[0, 0, 0.0045]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.019, 0.0022, 8, 40]} />
-            <meshStandardMaterial color="#7dd3fc" emissive="#7dd3fc" emissiveIntensity={1.3} toneMapped={false} />
-          </mesh>
-        </group>
-        {/* TCL red badge, bottom centre of the panel */}
-        <RB p={[0, -0.072, 0.1222]} s={[0.052, 0.018, 0.0025]} radius={0.002} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.25} />} smooth={3} />
+        <Fins count={74} size={[0.004, 0.003, 0.12]} gap={0.0118} p={[0, st.h / 2 + 0.0015, 0.0]} color={edge} metal={0} rough={0.6} />
+
+        {st.display === 'dial' ? (
+          /* FreshIN 3.0 / VoxIN circular display, set into the right of the panel */
+          <group position={[st.w * 0.33, st.h * 0.04, st.d * 0.6]}>
+            <mesh>
+              <cylinderGeometry args={[0.038, 0.038, 0.004, 40]} />
+              <meshPhysicalMaterial color="#eef1f5" roughness={0.3} clearcoat={0.8} />
+            </mesh>
+            <mesh position={[0, 0, 0.0028]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.03, 0.03, 0.002, 40]} />
+              <meshPhysicalMaterial color="#0a0f1a" roughness={0.06} clearcoat={1} />
+            </mesh>
+            <mesh position={[0, 0, 0.0045]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.019, 0.0022, 8, 40]} />
+              <meshStandardMaterial color="#7dd3fc" emissive="#7dd3fc" emissiveIntensity={1.3} toneMapped={false} />
+            </mesh>
+          </group>
+        ) : (
+          /* Obsidian+ readout: seven-segment digits glowing through the glass,
+             with no bezel — on the real panel the display is behind the mirror
+             and only shows when it is lit. */
+          <group position={[st.w * 0.09, st.h * 0.02, st.d * 0.6]}>
+            {[-0.027, 0.0].map((dx) => (
+              <group key={dx} position={[dx, 0, 0]}>
+                <B p={[0, 0.0115, 0]} s={[0.016, 0.0028, 0.001]} m={<meshStandardMaterial color="#ffb067" emissive="#ff9a3c" emissiveIntensity={2.2} toneMapped={false} />} shadow={false} />
+                <B p={[0, -0.0115, 0]} s={[0.016, 0.0028, 0.001]} m={<meshStandardMaterial color="#ffb067" emissive="#ff9a3c" emissiveIntensity={2.2} toneMapped={false} />} shadow={false} />
+                <B p={[0, 0, 0]} s={[0.016, 0.0028, 0.001]} m={<meshStandardMaterial color="#ffb067" emissive="#ff9a3c" emissiveIntensity={2.2} toneMapped={false} />} shadow={false} />
+                {[-0.0075, 0.0075].map((sx) => (
+                  <B key={sx} p={[sx, 0.0058, 0]} s={[0.0026, 0.0115, 0.001]} m={<meshStandardMaterial color="#ffb067" emissive="#ff9a3c" emissiveIntensity={2.2} toneMapped={false} />} shadow={false} />
+                ))}
+                {[-0.0075, 0.0075].map((sx) => (
+                  <B key={`l${sx}`} p={[sx, -0.0058, 0]} s={[0.0026, 0.0115, 0.001]} m={<meshStandardMaterial color="#ffb067" emissive="#ff9a3c" emissiveIntensity={2.2} toneMapped={false} />} shadow={false} />
+                ))}
+              </group>
+            ))}
+            {/* the colon TCL prints after the digits */}
+            {[0.004, -0.004].map((dy) => (
+              <mesh key={dy} position={[0.019, dy, 0]}>
+                <boxGeometry args={[0.003, 0.003, 0.001]} />
+                <meshStandardMaterial color="#ffb067" emissive="#ff9a3c" emissiveIntensity={2.2} toneMapped={false} />
+              </mesh>
+            ))}
+          </group>
+        )}
+
+        {/* TCL badge: red on the white cabinets, light grey on Obsidian+ */}
+        <RB
+          p={[st.display === 'segment' ? -st.w * 0.3 : 0, -st.h * 0.23, st.d * 0.585]}
+          s={[0.052, 0.018, 0.0025]}
+          radius={0.002}
+          m={
+            st.badge === 'light' ? (
+              <meshStandardMaterial color={badgeColor} roughness={0.5} metalness={0.3} />
+            ) : (
+              <meshStandardMaterial color={badgeColor} emissive={badgeColor} emissiveIntensity={0.25} />
+            )
+          }
+          smooth={3}
+        />
         {/* air-quality / IR receiver window */}
-        <mesh position={[-0.33, -0.03, 0.1215]}>
+        <mesh position={[-st.w * 0.36, -st.h * 0.1, st.d * 0.58]}>
           <sphereGeometry args={[0.009, 20, 14]} />
           <meshPhysicalMaterial color="#0b0f17" roughness={0.05} metalness={0.4} clearcoat={1} />
         </mesh>
@@ -809,8 +932,8 @@ function WallModel({ brand, motionRef, companion }: ModelProps) {
       {/* Swing louver */}
       <Part id="louver" en="4-way airflow louver" tl="4-way airflow louver" dir={[0, -1, 0.9]} dist={0.5} at={[0.2, -0.16, 0.11]}>
         <group position={[0, -0.128, 0.105]} ref={flap}>
-          <B p={[0, 0, -0.034]} s={[0.88, 0.006, 0.068]} m={<Plastic color={brand.body} />} />
-          <Fins count={9} size={[0.003, 0.03, 0.05]} gap={0.1} p={[0, 0.016, -0.03]} color={brand.trim} metal={0} rough={0.5} />
+          <B p={[0, 0, -0.034]} s={[st.w - 0.04, 0.006, 0.068]} m={st.mirror ? <meshPhysicalMaterial color={face} roughness={0.08} clearcoat={1} metalness={0.2} /> : <Plastic color={face} />} />
+          <Fins count={9} size={[0.003, 0.03, 0.05]} gap={0.1} p={[0, 0.016, -0.03]} color={edge} metal={0} rough={0.5} />
         </group>
       </Part>
 

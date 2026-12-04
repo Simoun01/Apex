@@ -465,7 +465,7 @@ export function ProductShowroomHero() {
             <div className="ph-canvas">
               <Quiet fallback={featureFallback}>
                 <Suspense fallback={<div className="ph-canvas-loading" />}>
-                  <ShowroomFeature kind={kind} brandId={brandId} exploded={exploded} en={en} reduceMotion={reduce} onInteract={() => setHeld(true)} variant={FEATURE_VARIANT[kind]} />
+                  <ShowroomFeature kind={kind} brandId={brandId} exploded={exploded} en={en} reduceMotion={reduce} onInteract={() => setHeld(true)} variant={FEATURE_VARIANT[kind]} styleId={seriesId} />
                 </Suspense>
               </Quiet>
               {exploded && (

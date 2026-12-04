@@ -13,7 +13,7 @@ import type { ExplodeRef, Motion } from './airconModels';
    a podium, with an animated exploded view and part labels.
    ============================================================================ */
 
-function Featured({ kind, brandId, explodeRef, exploded, en, variant }: { kind: UnitKind; brandId: BrandId; explodeRef: ExplodeRef; exploded: boolean; en: boolean; variant: string }) {
+function Featured({ kind, brandId, explodeRef, exploded, en, variant, styleId }: { kind: UnitKind; brandId: BrandId; explodeRef: ExplodeRef; exploded: boolean; en: boolean; variant: string; styleId?: string }) {
   const group = useRef<THREE.Group>(null);
   const t = useRef(0);
   const motion = useRef<Motion>({ speed: 0.55, target: 0.55 });
@@ -46,7 +46,7 @@ function Featured({ kind, brandId, explodeRef, exploded, en, variant }: { kind: 
     <group ref={group} scale={base * 0.8}>
       <InteractionCtx.Provider value={interaction}>
         <ExplodeProvider explodeRef={explodeRef} labels en={en} spread={1.9} kind={kind} variant={variant} prices>
-          <Model brand={brand} motionRef={motion} />
+          <Model brand={brand} motionRef={motion} styleId={styleId} />
         </ExplodeProvider>
       </InteractionCtx.Provider>
     </group>
@@ -76,6 +76,7 @@ export default function ShowroomFeature({
   reduceMotion,
   onInteract,
   variant,
+  styleId,
 }: {
   kind: UnitKind;
   brandId: BrandId;
@@ -85,6 +86,8 @@ export default function ShowroomFeature({
   onInteract: () => void;
   /** Capacity of the featured unit ("1.5 HP"), for indicative part prices */
   variant: string;
+  /** TCL series id, so the cabinet finish matches the series on the podium */
+  styleId?: string;
 }) {
   const explodeRef = useRef({ amount: 0, target: 0 });
   explodeRef.current.target = exploded ? 1 : 0;
@@ -105,7 +108,7 @@ export default function ShowroomFeature({
       <directionalLight position={[2.6, 4.2, 3.2]} intensity={1.7} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
       <directionalLight position={[-3.2, 1.6, 1.8]} intensity={0.5} color="#dbeafe" />
       <spotLight position={[0, 4.5, -2.5]} intensity={18} angle={0.5} penumbra={0.9} color={brand.accent} distance={9} />
-      <Featured key={`${kind}-${brandId}`} kind={kind} brandId={brandId} explodeRef={explodeRef} exploded={exploded} en={en} variant={variant} />
+      <Featured key={`${kind}-${brandId}-${styleId ?? ''}`} kind={kind} brandId={brandId} explodeRef={explodeRef} exploded={exploded} en={en} variant={variant} styleId={styleId} />
       <Podium y={floorY} accent={brand.accent} />
       <ContactShadows position={[0, floorY + 0.002, 0]} opacity={0.6} scale={3.2} blur={2.4} far={1.8} resolution={512} />
       <OrbitControls

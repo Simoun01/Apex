@@ -299,7 +299,7 @@ function fitScale(kind: UnitKind) {
   return (kind === 'wall' || kind === 'floor' ? 1.45 : 1.2) / (Math.max(b[0] * extra, b[1], b[2]) || 1);
 }
 
-function Stage({ kind, brand, motionRef, explodeRef, exploded, en, parts, picked, onPick, labelOf, pinRoot, variant, showFlow }: { pinRoot: RefObject<HTMLDivElement | null>; kind: UnitKind; brand: Brand; motionRef: MotionRef; explodeRef: ExplodeRef; exploded: boolean; en: boolean; parts: PartId[]; picked: number | null; onPick: (i: number) => void; labelOf: (i: number) => string; variant: string; showFlow: boolean }) {
+function Stage({ kind, brand, motionRef, explodeRef, exploded, en, parts, picked, onPick, labelOf, pinRoot, variant, showFlow, styleId, sizeMm }: { pinRoot: RefObject<HTMLDivElement | null>; kind: UnitKind; brand: Brand; motionRef: MotionRef; explodeRef: ExplodeRef; exploded: boolean; en: boolean; parts: PartId[]; picked: number | null; onPick: (i: number) => void; labelOf: (i: number) => string; variant: string; showFlow: boolean; styleId?: string; sizeMm?: string }) {
   const Model = MODELS[kind];
   const s = fitScale(kind) * (exploded ? 0.72 : 1);
   const lift = kind === 'wall' ? 0.25 : 0;
@@ -307,7 +307,7 @@ function Stage({ kind, brand, motionRef, explodeRef, exploded, en, parts, picked
     <group scale={s} position={[exploded ? 0 : kind === 'wall' ? -0.5 : kind === 'floor' ? -0.35 : 0, exploded ? 0 : lift, 0]}>
       <InteractionCtx.Provider value={{ onPick: (partId) => usePartGuide.getState().show({ kind, brandId: brand.id, partId, variant }) }}>
         <ExplodeProvider explodeRef={explodeRef} labels={exploded} en={en} spread={1.5} kind={kind} variant={variant} prices>
-          <Model brand={brand} motionRef={motionRef} companion={!exploded} />
+          <Model brand={brand} motionRef={motionRef} companion={!exploded} styleId={styleId} sizeMm={sizeMm} />
         </ExplodeProvider>
       </InteractionCtx.Provider>
       {!exploded && showFlow && <Airflow kind={kind} motionRef={motionRef} />}
@@ -558,6 +558,8 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
                   labelOf={(i) => tr(features[i].nameEn, features[i].nameTl)}
                   variant={target.variant}
                   showFlow={showFlow}
+                  styleId={series?.id}
+                  sizeMm={model?.indoorMm}
                 />
               </group>
               <SpeedEaser motionRef={motionRef} />
