@@ -332,7 +332,7 @@ export function ResidentialHouse({ xray, quality }: { xray: boolean; quality: 'l
   }, [M, std, tex]);
 
   const roof = useHipRoof(2.62, 2.08, 1.15);
-  const daikin = BRANDS[0];
+  const tcl = BRANDS[0];
   const WallUnit = MODELS.wall;
   const showInterior = quality !== 'low';
 
@@ -515,10 +515,10 @@ export function ResidentialHouse({ xray, quality }: { xray: boolean; quality: 'l
 
       {/* ── Cooling system: two wall splits → one outdoor unit ── */}
       <group position={[-1.1, 2.3, -1.44]} scale={0.95}>
-        <WallUnit brand={daikin} motionRef={MOTION} />
+        <WallUnit brand={tcl} motionRef={MOTION} />
       </group>
       <group position={[1.45, 2.3, -1.44]} scale={0.85}>
-        <WallUnit brand={daikin} motionRef={MOTION} />
+        <WallUnit brand={tcl} motionRef={MOTION} />
       </group>
       <LineSet std={std} pts={[[-0.58, 2.28, -1.5], [0.4, 2.52, -1.52], [0.9, 2.55, -1.52], [2.02, 2.55, -1.45], [2.08, 2.5, -0.4], [2.1, 2.1, 0.32], [2.5, 1.75, 0.32]]} />
       <LineSet std={std} pts={[[1.9, 2.3, -1.5], [2.05, 2.48, -1.3], [2.08, 2.4, -0.2], [2.12, 2.0, 0.42], [2.5, 1.7, 0.42]]} offset={0.03} />
@@ -526,7 +526,7 @@ export function ResidentialHouse({ xray, quality }: { xray: boolean; quality: 'l
         <Box p={[-0.26, -0.33, -0.12]} s={[0.05, 0.05, 0.42]} material={std.steel} />
         <Box p={[0.26, -0.33, -0.12]} s={[0.05, 0.05, 0.42]} material={std.steel} />
         <group position={[0, 0, 0.0]}>
-          <OutdoorCondenser brand={daikin} motionRef={MOTION} />
+          <OutdoorCondenser brand={tcl} motionRef={MOTION} />
         </group>
       </group>
 
@@ -609,7 +609,7 @@ export function CommercialBuilding({ xray, quality }: { xray: boolean; quality: 
     disposeAll(tex);
   }, [M, std, tex]);
 
-  const brand = BRANDS[1]; // Trane for the commercial system
+  const brand = BRANDS[0]; // TCL: the only brand Apex carries
   const Cassette = MODELS.cassette;
   const Ducted = MODELS.ducted;
   const Vrf = MODELS.vrf;

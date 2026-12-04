@@ -68,7 +68,8 @@ const KIND_X: Record<UnitKind, number> = {
   cassette: 1.8,
   ducted: 2.2,
   vrf: 3.6,
-  packaged: 4.2,
+  // Floor-ceiling indoor unit (2–6 HP), not a rooftop packaged plant
+  packaged: 2.0,
 };
 
 /** Quantities that differ from one, matching what each 3D model actually shows. */
@@ -79,7 +80,7 @@ const QTY: Partial<Record<UnitKind, Record<string, number>>> = {
   cassette: { louver: 4, filter: 1, sensor: 1 },
   ducted: { blower: 2, filter: 2 },
   vrf: { fan: 1, ports: 2, coil: 3 },
-  packaged: { fan: 2, compressor: 2, panel: 2 },
+  packaged: { blower: 3 },
 };
 
 /** The outdoor condenser of a split system, shown as its own figure. */

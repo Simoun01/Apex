@@ -7,7 +7,10 @@
 
 export type UnitKind = 'wall' | 'floor' | 'window' | 'vrf' | 'packaged' | 'ducted' | 'cassette';
 
-export type BrandId = 'daikin' | 'trane' | 'carrier' | 'mitsubishi' | 'gree';
+/* Apex is a TCL dealer, so TCL is the only brand carried on this site. The
+   BrandId type is kept (the 3D models and the part guide are keyed by it) but
+   it now has exactly one member. */
+export type BrandId = 'tcl';
 
 /** Part ids the 3D models know how to highlight. */
 export type PartId =
@@ -22,7 +25,11 @@ export type PartId =
   | 'grille'
   | 'controls'
   | 'panel'
-  | 'ports';
+  | 'ports'
+  /* TCL feature bullets land on these too: the blower on ducted / floor units,
+     and the casing that carries the built-in drain pump. */
+  | 'blower'
+  | 'casing';
 
 export interface BrandFeature {
   part: PartId;
@@ -57,132 +64,61 @@ const f = (part: PartId, nameEn: string, textEn: string, nameTl = nameEn, textTl
 
 export const BRANDS: Brand[] = [
   {
-    id: 'daikin',
-    name: 'Daikin',
-    origin: 'Japan',
-    body: '#f7f9fb',
-    trim: '#d6dde6',
-    accent: '#0ea5e9',
+    id: 'tcl',
+    name: 'TCL',
+    origin: 'China',
+    // TCL CoolPro casings are white with a light grey trim; the brand red is
+    // the accent used on the logo block.
+    body: '#f7f8fa',
+    trim: '#d4d9e0',
+    accent: '#e4002b',
+    // CoolPro residential CSPF runs 4.4–7.1 against a 5.4 market baseline;
+    // 1.12 puts the mid-range series where the brochure's figures sit.
     eff: 1.12,
-    noise: -2,
-    fanSteps: 5,
-    refrigerantRes: 'R32',
-    refrigerantCom: 'R32 / R410A',
-    compressor: 'Swing rotary inverter',
-    warranty: '5 yrs compressor · 1 yr parts (typical)',
-    features: {
-      default: [
-        f('filter', 'Streamer purification', 'A discharge of high-speed electrons breaks down mould, allergens and odours caught on the filter.', 'Streamer purification', 'Sinisira ng high-speed electrons ang amag, allergen at amoy na nahuli ng filter.'),
-        f('louver', 'Coanda airflow', 'The flap angles upward so cold air hugs the ceiling and falls gently instead of blowing on you.', 'Coanda airflow', 'Pataas ang flap kaya dumadaloy ang lamig sa kisame at bumababa nang mahina.'),
-        f('compressor', 'Swing compressor', 'A one-piece rolling piston: fewer leak paths and less friction than a standard rotary.', 'Swing compressor', 'Isang pirasong piston: mas kaunting leak at friction kaysa karaniwang rotary.'),
-      ],
-      vrf: [
-        f('compressor', 'VRV inverter scroll', 'Variable refrigerant volume: one outdoor module modulates for many indoor units.', 'VRV inverter scroll', 'Isang outdoor module para sa maraming indoor unit, nag-aadjust ng refrigerant.'),
-        f('fan', 'Aero spiral fan', 'Bell-mouth spiral blades move more air at lower rpm and noise.', 'Aero spiral fan', 'Mas maraming hangin sa mas mababang rpm at ingay.'),
-        f('controls', 'VRV configurator', 'Auto-charge and diagnostics from the outdoor PCB.', 'VRV configurator', 'Auto-charge at diagnostics mula sa outdoor PCB.'),
-      ],
-    },
-  },
-  {
-    id: 'trane',
-    name: 'Trane',
-    origin: 'USA',
-    body: '#eef1f4',
-    trim: '#3b4350',
-    accent: '#e11d48',
-    eff: 1.05,
-    noise: 1,
-    fanSteps: 3,
-    refrigerantRes: 'R32',
-    refrigerantCom: 'R410A',
-    compressor: 'Climatuff® scroll',
-    warranty: '5 yrs compressor (typical, commercial)',
-    features: {
-      default: [
-        f('compressor', 'Climatuff scroll compressor', 'Heavy-duty scroll built for continuous commercial runtime.', 'Climatuff scroll compressor', 'Matibay na scroll para sa tuloy-tuloy na pang-negosyong gamit.'),
-        f('coil', 'Spine Fin coil', 'All-aluminium coil with spine fins: corrosion resistant and easy to clean.', 'Spine Fin coil', 'Aluminium na coil na hindi madaling kalawangin at madaling linisin.'),
-        f('panel', 'Galvanised cabinet', 'Powder-coated galvanised steel for coastal and rooftop installs.', 'Galvanised cabinet', 'Powder-coated na bakal para sa rooftop at malapit sa dagat.'),
-      ],
-      ducted: [
-        f('fan', 'Forward-curved blower', 'High static pressure pushes air through long duct runs.', 'Forward-curved blower', 'Malakas na static pressure para sa mahabang duct.'),
-        f('filter', 'Slide-out filter rack', 'Filters change without opening the casing.', 'Slide-out filter rack', 'Napapalitan ang filter nang hindi binubuksan ang casing.'),
-        f('coil', 'Spine Fin coil', 'All-aluminium coil, corrosion resistant.', 'Spine Fin coil', 'Aluminium na coil, hindi madaling kalawangin.'),
-      ],
-    },
-  },
-  {
-    id: 'carrier',
-    name: 'Carrier',
-    origin: 'USA',
-    body: '#fbfcfd',
-    trim: '#cfd6df',
-    accent: '#1d4ed8',
-    eff: 1.03,
-    noise: 0,
-    fanSteps: 4,
-    refrigerantRes: 'R32',
-    refrigerantCom: 'R410A',
-    compressor: 'Twin-rotary inverter',
-    warranty: '5 yrs compressor · 1 yr parts (typical)',
-    features: {
-      default: [
-        f('filter', 'Multi-layer filtration', 'Catechin / silver-ion layers reduce dust, bacteria and odour.', 'Multi-layer filtration', 'Binabawasan ng catechin / silver-ion layers ang alikabok, bacteria at amoy.'),
-        f('crossflow', 'Turbo cool fan', 'Large cross-flow wheel reaches set temperature fast after start-up.', 'Turbo cool fan', 'Malaking cross-flow wheel, mabilis lumamig pagka-on.'),
-        f('coil', 'Gold-fin coil', 'Anti-corrosion coating on the fins for humid, salty air.', 'Gold-fin coil', 'Anti-corrosion coating sa fins para sa mahalumigmig na hangin.'),
-      ],
-      packaged: [
-        f('compressor', 'Twin scroll compressors', 'Two stages: one runs at part load, both at peak.', 'Twin scroll compressors', 'Dalawang stage: isa sa mahinang load, dalawa sa peak.'),
-        f('fan', 'Top-discharge condenser fans', 'Hot air is thrown upward, away from the building.', 'Top-discharge condenser fans', 'Paitaas ang init, palayo sa gusali.'),
-        f('panel', 'Service access panels', 'Hinged panels open the controls and blower without tools.', 'Service access panels', 'Nabubuksan ang controls at blower nang walang tools.'),
-      ],
-    },
-  },
-  {
-    id: 'mitsubishi',
-    name: 'Mitsubishi Electric / Heavy Industries',
-    origin: 'Japan',
-    body: '#ffffff',
-    trim: '#e2e6eb',
-    accent: '#dc2626',
-    eff: 1.15,
+    // 16–27 dB on the FreshIN / VoxIN / BreezeIN pages, well under the class.
     noise: -3,
     fanSteps: 5,
     refrigerantRes: 'R32',
-    refrigerantCom: 'R410A',
-    compressor: 'Hyper inverter rotary / scroll',
-    warranty: '5 yrs compressor · 1–2 yrs parts (typical)',
+    refrigerantCom: 'R32',
+    compressor: 'Twin rotary DC inverter',
+    warranty: '10 yrs compressor · 3 yrs outdoor PCB · 1 yr parts & service',
+    /* Features are the brochure's own bullets for each product line, mapped to
+       the part of the 3D model they belong to. */
     features: {
       default: [
-        f('sensor', '3D i-see sensor', 'Infrared sensor scans the room and aims air at (or away from) people. (Mitsubishi Electric)', '3D i-see sensor', 'Infrared sensor na nag-scan ng kwarto at itinututok ang hangin. (Mitsubishi Electric)'),
-        f('louver', 'Jet / dual-vane airflow', 'Split vanes send air left and right at once for even cooling. (Mitsubishi Heavy Industries)', 'Jet / dual-vane airflow', 'Hati ang vane kaya pantay ang lamig sa kaliwa at kanan. (Mitsubishi Heavy Industries)'),
-        f('filter', 'Plasma Quad filter', 'Electric field captures fine dust, bacteria and allergens.', 'Plasma Quad filter', 'Electric field na humuhuli ng pinong alikabok at bacteria.'),
+        f('filter', 'QuadruPuri filters', 'Four filter layers clean the air before it reaches the coil, and the unit reports air quality on the panel (FreshIN 3.0).', 'QuadruPuri filters', 'Apat na layer ng filter bago ang coil, at may air quality display (FreshIN 3.0).'),
+        f('coil', 'Golden titanium fin coil', 'Anti-corrosion fin coating with corrosion-proof copper U bends — built for humid, salty coastal air.', 'Golden titanium fin coil', 'Anti-corrosion na fins at copper U bends para sa maalat at mahalumigmig na hangin.'),
+        f('crossflow', 'Gentle Wind air deflector', 'The deflector spreads the discharge so cold air is not blown straight at you, with 4-way airflow (BreezeIN+).', 'Gentle Wind air deflector', 'Ikinakalat ang hangin para hindi direktang tumama sa iyo, 4-way airflow (BreezeIN+).'),
+      ],
+      window: [
+        f('coil', 'Golden titanium fin coil', 'Anti-corrosion fin coating on the heat exchanger, standard across the QuietIN and PowerIN window range.', 'Golden titanium fin coil', 'Anti-corrosion na coating ng fins sa QuietIN at PowerIN.'),
+        f('controls', 'Energy consumption monitoring', 'The panel reports running consumption and raises a filter-cleaning reminder (QuietIN).', 'Energy consumption monitoring', 'Ipinapakita ang konsumo at may filter cleaning reminder (QuietIN).'),
+        f('fan', 'AI Full DC inverter', 'Full DC inverter window unit: up to 75% energy saving against fixed-speed parallel models at 21 °C.', 'AI Full DC inverter', 'Hanggang 75% na tipid kumpara sa fixed-speed sa 21 °C.'),
+      ],
+      floor: [
+        f('display', 'Precise temperature control', 'Holds the set point to ±0.5 °C and reaches rapid cooling in 30 seconds (Industrial+ floor standing).', 'Precise temperature control', '±0.5 °C ang set point at rapid cooling sa 30 segundo.'),
+        f('blower', 'Stepless DC inverter fan motor', 'The fan speed varies continuously rather than in steps, so output matches the room instead of cycling.', 'Stepless DC inverter fan motor', 'Tuloy-tuloy ang pagbabago ng bilis, hindi paputol-putol.'),
+        f('compressor', 'Full DC inverter compressor', 'Full DC inverter on 230 V single phase, from 3 HP to 7 HP.', 'Full DC inverter compressor', 'Full DC inverter sa 230 V single phase, 3 HP hanggang 7 HP.'),
+      ],
+      cassette: [
+        f('fan', 'Advanced 3D propeller fan', 'The outdoor 3D propeller fan moves more air at lower noise; the indoor fan motor is a stepless DC inverter.', 'Advanced 3D propeller fan', 'Mas maraming hangin sa mas mahinang ingay.'),
+        f('filter', 'Fresh air friendly IDU', 'The indoor unit takes a fresh-air connection, so the room is not only recirculating its own air.', 'Fresh air friendly IDU', 'May fresh-air connection ang indoor unit.'),
+        f('casing', 'Built-in drain pump', 'A drain pump and dual drainage connection are built in, so the condensate can be lifted and routed either side.', 'Built-in drain pump', 'May drain pump at dual drainage connection sa loob.'),
+      ],
+      ducted: [
+        f('blower', 'Stepless DC inverter fan motor', 'External static pressure is adjustable to 120 Pa, so one unit can serve long duct runs.', 'Stepless DC inverter fan motor', 'Hanggang 120 Pa ang static pressure para sa mahabang duct.'),
+        f('casing', 'Built-in drain pump', 'Drain pump and dual drainage connection built in, with long piping allowance up to 50 m.', 'Built-in drain pump', 'May drain pump at dual drainage, hanggang 50 m ang piping.'),
+        f('compressor', 'Twin rotary compressor', 'Twin rotary DC inverter compressor on the matched TCHC2 outdoor unit.', 'Twin rotary compressor', 'Twin rotary DC inverter sa katugmang TCHC2 outdoor unit.'),
       ],
       vrf: [
-        f('compressor', 'City Multi / KX scroll', 'Inverter scroll VRF with heat-recovery option.', 'City Multi / KX scroll', 'Inverter scroll VRF na may heat-recovery option.'),
-        f('fan', 'Low-noise propeller fan', 'Night-quiet mode drops the fan rpm after hours.', 'Low-noise propeller fan', 'Tahimik na mode sa gabi.'),
-        f('coil', 'Blue-fin coil', 'Corrosion-resistant fin coating.', 'Blue-fin coil', 'Anti-corrosion na coating ng fins.'),
+        f('compressor', 'Free Match multi split', 'One outdoor module runs 2 to 5 indoor units of mixed types — wall, cassette or ducted.', 'Free Match multi split', 'Isang outdoor module para sa 2 hanggang 5 indoor units.'),
+        f('fan', 'Advanced 3D propeller fan', 'Top-discharge 3D propeller fan with hotel mode for quieter night running.', 'Advanced 3D propeller fan', '3D propeller fan na may hotel mode para tahimik sa gabi.'),
+        f('controls', 'Refrigerant leakage alarm', 'The controller raises an alarm on refrigerant loss, and the system supports easy refrigerant recovery.', 'Refrigerant leakage alarm', 'May alarm kapag may refrigerant leak, at madali ang recovery.'),
       ],
-    },
-  },
-  {
-    id: 'gree',
-    name: 'Gree',
-    origin: 'China',
-    body: '#f6f7f8',
-    trim: '#c8ced6',
-    accent: '#16a34a',
-    eff: 1.0,
-    noise: 0,
-    fanSteps: 7,
-    refrigerantRes: 'R32',
-    refrigerantCom: 'R410A',
-    compressor: 'G10 inverter rotary',
-    warranty: '5–10 yrs compressor (typical, by series)',
-    features: {
-      default: [
-        f('compressor', 'G10 inverter', 'Inverter compressor that ramps from very low frequency for steady temperature.', 'G10 inverter', 'Inverter compressor na kayang bumaba ang frequency para steady ang temp.'),
-        f('sensor', 'I-Feel temperature', 'Reads temperature at the remote, where you are, not at the unit.', 'I-Feel temperature', 'Binabasa ang temperatura sa remote, kung nasaan ka.'),
-        f('display', 'Wi-Fi smart control', 'App control, scheduling and energy view.', 'Wi-Fi smart control', 'Kontrol sa app, schedule at energy view.'),
+      packaged: [
+        f('blower', 'Stepless DC inverter blower', 'Three blower wheels on one stepless DC motor run the full length of the cabinet.', 'Stepless DC inverter blower', 'Tatlong blower wheel sa isang stepless DC motor.'),
+        f('casing', 'Dual drainage & built-in drain pump', 'Floor-ceiling units drain from either end and carry a drain pump inside the cabinet.', 'Dual drainage at drain pump', 'Pwede sa magkabilang dulo ang drain, may pump sa loob.'),
+        f('coil', 'Golden titanium fin coil', 'Anti-corrosion fin coating across the full-width evaporator.', 'Golden titanium fin coil', 'Anti-corrosion na coating sa buong haba ng evaporator.'),
       ],
     },
   },
@@ -275,12 +211,12 @@ export const KINDS: Record<UnitKind, KindInfo> = {
     commercial: true,
   },
   packaged: {
-    labelEn: 'Packaged rooftop unit',
-    labelTl: 'Packaged rooftop unit',
+    labelEn: 'Floor-ceiling unit',
+    labelTl: 'Floor-ceiling unit',
     parts: [
-      f('fan', 'Condenser fans', 'Twin top fans reject heat from the coils.', 'Condenser fans', 'Dalawang fan sa itaas na naglalabas ng init.'),
-      f('panel', 'Access panels', 'Service doors for the blower, filters and controls.', 'Access panels', 'Pinto para sa blower, filter at controls.'),
-      f('compressor', 'Scroll compressors', 'Staged scroll compressors inside the base.', 'Scroll compressors', 'Scroll compressors sa loob ng base.'),
+      f('louver', 'Full-length discharge louver', 'One long louver sweeps air along the whole front of the cabinet.', 'Full-length discharge louver', 'Mahabang louver sa buong harap ng cabinet.'),
+      f('panel', 'Front panel & grille', 'Return air enters along the top edge, supply air leaves at the bottom.', 'Front panel at grille', 'Sa itaas pumapasok ang hangin, sa ibaba lumalabas.'),
+      f('blower', 'Supply-air blower', 'Stepless DC inverter blower running the length of the unit.', 'Supply-air blower', 'Stepless DC inverter blower sa buong haba.'),
     ],
     effBase: 3.2,
     effUnit: 'EER',
@@ -386,7 +322,6 @@ export function specFor(kind: UnitKind, brand: Brand, variant: string, inverter:
 export function featuresFor(kind: UnitKind, brand: Brand): BrandFeature[] {
   const own = brand.features[kind];
   if (own) return own;
-  // Commercial kinds: brands without a commercial entry show the unit's standard parts
-  // (Trane's defaults are already commercial).
-  return KINDS[kind].commercial && brand.id !== 'trane' ? KINDS[kind].parts : brand.features.default;
+  // Commercial kinds fall back to the unit's own standard parts.
+  return KINDS[kind].commercial ? KINDS[kind].parts : brand.features.default;
 }

@@ -176,9 +176,9 @@ function Unit({
 
 function residentialIndoor(id: string): { kind: FigureKind; brandId: BrandId } {
   const type = getEquipmentById(id).modelType;
-  if (type === 'window_inverter') return { kind: 'window', brandId: 'carrier' };
-  if (type === 'floor_mounted') return { kind: 'floor', brandId: 'mitsubishi' };
-  return { kind: 'wall', brandId: type === 'split_non_inverter' ? 'gree' : 'daikin' };
+  if (type === 'window_inverter') return { kind: 'window', brandId: 'tcl' };
+  if (type === 'floor_mounted') return { kind: 'floor', brandId: 'tcl' };
+  return { kind: 'wall', brandId: type === 'split_non_inverter' ? 'tcl' : 'tcl' };
 }
 
 function placeResidential(kind: FigureKind, x?: number): { position: V3; rotation?: V3; scale: number } {
@@ -208,7 +208,7 @@ export function ResidentialUnits() {
         <boxGeometry args={[1.15, 0.06, 0.55]} />
         <meshStandardMaterial color="#9ca3af" roughness={0.9} />
       </mesh>
-      <Unit kind="outdoor" brandId="daikin" position={[2.85, 0.4, -1.65]} scale={1.2} />
+      <Unit kind="outdoor" brandId="tcl" position={[2.85, 0.4, -1.65]} scale={1.2} />
     </group>
   );
 
@@ -254,16 +254,16 @@ export function CommercialUnits() {
   return (
     <group name="commercial-units">
       {/* Concealed ducted AHU above the ceiling */}
-      <Unit kind="ducted" brandId="trane" position={[-1.95, 2.55, -1.6]} scale={1} />
+      <Unit kind="ducted" brandId="tcl" position={[-1.95, 2.55, -1.6]} scale={1} />
       {/* 4-way ceiling cassette, panel flush with the ceiling, facing down */}
-      {showCassette && <Unit kind="cassette" brandId="daikin" position={[-0.25, 2.47, -1.35]} rotation={[Math.PI, 0, 0]} scale={0.9} />}
+      {showCassette && <Unit kind="cassette" brandId="tcl" position={[-0.25, 2.47, -1.35]} rotation={[Math.PI, 0, 0]} scale={0.9} />}
       {/* Rooftop: packaged unit, or a pair of VRF modules */}
       {packaged ? (
-        <Unit kind="packaged" brandId="carrier" position={[2.85, 2.67 + 0.3, -1.25]} scale={0.7} />
+        <Unit kind="packaged" brandId="tcl" position={[2.85, 2.67 + 0.3, -1.25]} scale={0.7} />
       ) : (
         <>
-          <Unit kind="vrf" brandId="daikin" position={[2.5, 2.67 + 0.5, -1.25]} scale={0.62} />
-          <Unit kind="vrf" brandId="daikin" position={[3.18, 2.67 + 0.5, -1.25]} scale={0.62} />
+          <Unit kind="vrf" brandId="tcl" position={[2.5, 2.67 + 0.5, -1.25]} scale={0.62} />
+          <Unit kind="vrf" brandId="tcl" position={[3.18, 2.67 + 0.5, -1.25]} scale={0.62} />
         </>
       )}
       {chiller && (

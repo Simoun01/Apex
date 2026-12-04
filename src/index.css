@@ -2143,3 +2143,29 @@ textarea:focus-visible {
   .op-inquire { width: 100%; }
   .op-tally { margin-left: 0; width: 100%; }
 }
+
+/* ── TCL model chips in the inspector (under the series tabs) ─────────────── */
+.ai-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ai-model {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 35, 64, 0.55);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.ai-model strong { font: 700 11px/1.2 var(--font-tech-mono, var(--font-display)); letter-spacing: 0.01em; }
+.ai-model small { font-size: 9.5px; color: #94a3b8; }
+.ai-model:hover { border-color: rgba(228, 0, 43, 0.55); color: #fff; }
+.ai-model.is-on { border-color: #e4002b; background: rgba(228, 0, 43, 0.16); color: #fff; }
+.ai-model.is-on small { color: #fda4af; }

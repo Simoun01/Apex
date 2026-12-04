@@ -9,6 +9,7 @@ import { EQUIPMENT_CATALOG } from '../../data/hvacData';
 import { NEEDS_SEPARATE_OUTDOOR, SPLIT_KINDS, unitTally } from '../../data/modelParts';
 import { peso } from '../../data/partPrices';
 import { productPhoto } from '../../data/productPhotos';
+import { defaultSeries, hpFromVariant, modelForHp, seriesFor } from '../../data/tclCatalog';
 import { useHVACStore } from '../../store/useHVACStore';
 import { getShot, subscribeShots } from '../scene/shotStore';
 import type { Shot } from '../scene/ProductStudio';
@@ -110,11 +111,11 @@ const COLUMNS: ColumnDef[] = [
     46,
     'cyan',
     [
-      ['wall', 'daikin'],
-      ['wall', 'mitsubishi'],
-      ['wall', 'carrier'],
-      ['wall', 'gree'],
-      ['wall', 'trane'],
+      ['wall', 'tcl'],
+      ['wall', 'tcl'],
+      ['wall', 'tcl'],
+      ['wall', 'tcl'],
+      ['wall', 'tcl'],
     ],
     0,
   ),
@@ -125,11 +126,11 @@ const COLUMNS: ColumnDef[] = [
     52,
     'cyan',
     [
-      ['window', 'carrier'],
-      ['floor', 'daikin'],
-      ['window', 'gree'],
-      ['floor', 'mitsubishi'],
-      ['window', 'daikin'],
+      ['window', 'tcl'],
+      ['floor', 'tcl'],
+      ['window', 'tcl'],
+      ['floor', 'tcl'],
+      ['window', 'tcl'],
     ],
     2,
   ),
@@ -140,11 +141,11 @@ const COLUMNS: ColumnDef[] = [
     49,
     'amber',
     [
-      ['cassette', 'daikin'],
-      ['ducted', 'trane'],
-      ['cassette', 'mitsubishi'],
-      ['ducted', 'carrier'],
-      ['cassette', 'gree'],
+      ['cassette', 'tcl'],
+      ['ducted', 'tcl'],
+      ['cassette', 'tcl'],
+      ['ducted', 'tcl'],
+      ['cassette', 'tcl'],
     ],
     4,
   ),
@@ -155,11 +156,11 @@ const COLUMNS: ColumnDef[] = [
     55,
     'amber',
     [
-      ['vrf', 'daikin'],
-      ['packaged', 'carrier'],
-      ['vrf', 'mitsubishi'],
-      ['packaged', 'trane'],
-      ['vrf', 'gree'],
+      ['vrf', 'tcl'],
+      ['packaged', 'tcl'],
+      ['vrf', 'tcl'],
+      ['packaged', 'tcl'],
+      ['vrf', 'tcl'],
     ],
     1,
   ),
@@ -173,13 +174,13 @@ const SHOTS: Shot[] = COLUMNS.flatMap((c) =>
 
 const FEATURE_ORDER: UnitKind[] = ['wall', 'window', 'floor', 'cassette', 'ducted', 'vrf', 'packaged'];
 const FEATURE_BRAND: Record<UnitKind, BrandId> = {
-  wall: 'daikin',
-  window: 'carrier',
-  floor: 'mitsubishi',
-  cassette: 'daikin',
-  ducted: 'trane',
-  vrf: 'daikin',
-  packaged: 'carrier',
+  wall: 'tcl',
+  window: 'tcl',
+  floor: 'tcl',
+  cassette: 'tcl',
+  ducted: 'tcl',
+  vrf: 'tcl',
+  packaged: 'tcl',
 };
 const FEATURE_VARIANT: Record<UnitKind, string> = {
   wall: '1.5 HP',
@@ -200,7 +201,7 @@ const SHORT_KIND: Record<UnitKind, [string, string]> = {
   packaged: ['Packaged', 'Packaged'],
 };
 
-const brandName = (id: BrandId) => (id === 'mitsubishi' ? 'Mitsubishi Electric' : BRANDS.find((b) => b.id === id)!.name);
+const brandName = (id: BrandId) => BRANDS.find((b) => b.id === id)!.name;
 const fmt = (n: number) => n.toLocaleString('en-US');
 const isInverter = (catalogId: string) => EQUIPMENT_CATALOG.find((e) => e.id === catalogId)?.inverter ?? true;
 
@@ -322,6 +323,8 @@ export function ProductShowroomHero() {
 
   const [kind, setKind] = useState<UnitKind>('wall');
   const [brandId, setBrandId] = useState<BrandId>(FEATURE_BRAND.wall);
+  // Which TCL series is on the podium for this kind of unit.
+  const [seriesId, setSeriesId] = useState(defaultSeries('wall')?.id ?? '');
   const [exploded, setExploded] = useState(false);
   const [held, setHeld] = useState(false); // visitor took control: stop auto-cycling
   const [inspecting, setInspecting] = useState<InspectTarget | null>(null);
@@ -343,6 +346,7 @@ export function ProductShowroomHero() {
       setKind((k) => {
         const next = FEATURE_ORDER[(FEATURE_ORDER.indexOf(k) + 1) % FEATURE_ORDER.length];
         setBrandId(FEATURE_BRAND[next]);
+        setSeriesId(defaultSeries(next)?.id ?? '');
         return next;
       });
     }, 9000);
@@ -353,6 +357,7 @@ export function ProductShowroomHero() {
     setHeld(true);
     setKind(k);
     setBrandId(FEATURE_BRAND[k]);
+    setSeriesId(defaultSeries(k)?.id ?? '');
   };
 
   const openFromCard = useCallback((d: CardDef, e: MouseEvent<HTMLElement>, withExplode?: boolean) => {
@@ -381,6 +386,8 @@ export function ProductShowroomHero() {
   const item = EQUIPMENT_CATALOG.find((e) => e.id === KIND_CATALOG[kind]);
   const featureBtu = btuFromVariant(FEATURE_VARIANT[kind]);
   const featureAccent = BRANDS.find((b) => b.id === brandId)!.accent;
+  const featureSeries = seriesFor(kind).find((x) => x.id === seriesId) ?? defaultSeries(kind);
+  const featureModel = featureSeries ? modelForHp(featureSeries, hpFromVariant(FEATURE_VARIANT[kind])) : undefined;
   // Complete indicative parts tally for the featured product: every part of the
   // unit times its quantity, plus the outdoor condenser when it is a split.
   const tally = unitTally(kind, FEATURE_VARIANT[kind]);
@@ -427,27 +434,29 @@ export function ProductShowroomHero() {
                   {tr('Featured', 'Tampok')} · {tr(k.labelEn, k.labelTl)}
                 </p>
                 <h2 className="ph-feature-title">
-                  {brandName(brandId)} <span>{tr(item?.nameEn, item?.nameTaglish)}</span>
+                  {featureSeries ? featureSeries.name.replace(' | ', ' ') : brandName(brandId)}
+                  <span>{featureModel ? `${featureModel.model} · ${featureModel.hp} HP` : tr(item?.nameEn, item?.nameTaglish)}</span>
                 </h2>
                 <p className="ph-feature-meta">
                   {FEATURE_VARIANT[kind]} · {fmt(featureBtu)} BTU/h · {item?.efficiencyTier}
                 </p>
               </div>
-              <div className="ph-brands" role="radiogroup" aria-label={tr('Brand', 'Brand')}>
-                {BRANDS.map((b) => (
+              <div className="ph-brands" role="radiogroup" aria-label={tr('TCL series', 'TCL series', 'TCL 系列')}>
+                {seriesFor(kind).map((sx) => (
                   <button
-                    key={b.id}
+                    key={sx.id}
                     type="button"
                     role="radio"
-                    aria-checked={b.id === brandId}
-                    className={`ph-brand${b.id === brandId ? ' is-on' : ''}`}
-                    style={{ '--ph-brand': b.accent } as CSSProperties}
+                    aria-checked={sx.id === seriesId}
+                    className={`ph-brand${sx.id === seriesId ? ' is-on' : ''}`}
+                    style={{ '--ph-brand': featureAccent } as CSSProperties}
                     onClick={() => {
                       setHeld(true);
-                      setBrandId(b.id);
+                      setSeriesId(sx.id);
                     }}
+                    title={`${sx.name} · ${sx.inverterBadge}`}
                   >
-                    {b.id === 'mitsubishi' ? 'Mitsubishi' : b.name}
+                    {sx.name.replace('CoolPro | ', '').replace('CoolPro Industrial+ | ', '')}
                   </button>
                 ))}
               </div>

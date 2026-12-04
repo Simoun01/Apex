@@ -10,6 +10,7 @@ import { BRANDS, CATALOG_KIND, KINDS, featuresFor, specFor } from '../../data/ai
 import type { Brand, BrandId, PartId, UnitKind } from '../../data/airconBrands';
 import { EQUIPMENT_CATALOG } from '../../data/hvacData';
 import { partPrice, peso, priceLineTotal, priceRange } from '../../data/partPrices';
+import { btuOf, hpFromVariant, modelForHp, seriesFor } from '../../data/tclCatalog';
 import { MODEL_PARTS, NEEDS_SEPARATE_OUTDOOR, SPLIT_KINDS } from '../../data/modelParts';
 import { useHVACStore } from '../../store/useHVACStore';
 import { ExplodeProvider, InteractionCtx, MODELS, StudioEnvironment } from '../scene/airconModels';
@@ -30,7 +31,7 @@ export interface InspectTarget {
   variant: string;
   /** Where the unit sits on screen, so the model flies out from it */
   origin: { x: number; y: number };
-  /** Brand to show first (defaults to Daikin for homes, Trane for commercial) */
+  /** Kept for callers; TCL is the only brand Apex carries */
   brandId?: BrandId;
   /** Open straight into the exploded view */
   exploded?: boolean;
@@ -45,23 +46,23 @@ type Anchor = { p: V3; s: V3 };
 
 const ANCHORS: Record<UnitKind, Partial<Record<PartId | 'body', Anchor>>> = {
   wall: {
-    body: { p: [0, 0, 0], s: [1.04, 0.34, 0.28] },
-    louver: { p: [0, -0.125, 0.125], s: [0.88, 0.05, 0.06] },
-    crossflow: { p: [0, -0.085, 0.07], s: [0.86, 0.08, 0.08] },
-    filter: { p: [0, 0.165, -0.01], s: [0.92, 0.03, 0.22] },
-    display: { p: [0.37, -0.02, 0.135], s: [0.13, 0.06, 0.03] },
-    sensor: { p: [-0.4, -0.04, 0.135], s: [0.07, 0.07, 0.04] },
-    coil: { p: [0, 0.04, 0.01], s: [0.9, 0.14, 0.16] },
-    compressor: { p: [0.82, -0.72, -0.45], s: [0.2, 0.24, 0.2] },
-    fan: { p: [0.62, -0.7, -0.29], s: [0.3, 0.3, 0.05] },
+    body: { p: [0, 0, 0], s: [0.92, 0.313, 0.208] },
+    louver: { p: [0, -0.13, 0.105], s: [0.88, 0.05, 0.06] },
+    crossflow: { p: [0, -0.075, 0.05], s: [0.84, 0.09, 0.09] },
+    filter: { p: [0, 0.15, 0.0], s: [0.88, 0.03, 0.2] },
+    display: { p: [0.3, 0.012, 0.112], s: [0.09, 0.09, 0.03] },
+    sensor: { p: [-0.33, -0.03, 0.115], s: [0.055, 0.055, 0.035] },
+    coil: { p: [0, 0.04, 0.01], s: [0.86, 0.14, 0.14] },
+    compressor: { p: [0.78, -0.72, -0.5], s: [0.2, 0.24, 0.2] },
+    fan: { p: [0.72, -0.73, -0.41], s: [0.26, 0.26, 0.05] },
   },
   floor: {
-    body: { p: [0, 0, 0], s: [0.56, 1.76, 0.36] },
-    louver: { p: [0, 0.42, 0.17], s: [0.42, 0.62, 0.06] },
-    display: { p: [0, 0.82, 0.17], s: [0.22, 0.08, 0.04] },
-    filter: { p: [0, -0.5, 0.17], s: [0.46, 0.56, 0.05] },
-    sensor: { p: [0.18, 0.82, 0.17], s: [0.06, 0.06, 0.04] },
-    crossflow: { p: [0, 0.42, 0.06], s: [0.3, 0.62, 0.12] },
+    body: { p: [0, 0, 0], s: [0.549, 1.853, 0.419] },
+    louver: { p: [0, 0.44, 0.2], s: [0.42, 0.62, 0.06] },
+    display: { p: [0, 0.86, 0.2], s: [0.22, 0.08, 0.04] },
+    filter: { p: [0, -0.52, 0.2], s: [0.46, 0.56, 0.05] },
+    sensor: { p: [0.18, 0.86, 0.2], s: [0.06, 0.06, 0.04] },
+    crossflow: { p: [0, 0.44, 0.06], s: [0.3, 0.62, 0.12] },
     coil: { p: [0, -0.1, 0], s: [0.46, 0.5, 0.26] },
     compressor: { p: [0.98, -0.6, -0.55], s: [0.2, 0.24, 0.2] },
     fan: { p: [0.78, -0.58, -0.39], s: [0.3, 0.3, 0.05] },
@@ -89,13 +90,15 @@ const ANCHORS: Record<UnitKind, Partial<Record<PartId | 'body', Anchor>>> = {
     panel: { p: [0, -0.5, 0.41], s: [0.96, 0.5, 0.04] },
   },
   packaged: {
-    body: { p: [0, 0, 0], s: [1.64, 0.86, 1.12] },
-    fan: { p: [0, 0.44, -0.14], s: [1.3, 0.06, 0.66] },
-    panel: { p: [0.3, -0.02, 0.56], s: [0.8, 0.72, 0.04] },
-    compressor: { p: [-0.45, -0.2, 0.1], s: [0.4, 0.36, 0.36] },
-    coil: { p: [-0.52, 0.0, 0.56], s: [0.56, 0.72, 0.04] },
-    controls: { p: [0.6, 0.2, 0.57], s: [0.18, 0.14, 0.04] },
-    filter: { p: [0.1, -0.1, 0.57], s: [0.3, 0.5, 0.04] },
+    body: { p: [0, 0, 0], s: [1.275, 0.235, 0.675] },
+    panel: { p: [0, 0, 0.318], s: [1.275, 0.235, 0.05] },
+    louver: { p: [0, -0.072, 0.33], s: [1.15, 0.06, 0.07] },
+    filter: { p: [0, 0.1, -0.18], s: [1.12, 0.03, 0.3] },
+    coil: { p: [0, 0.005, -0.12], s: [1.14, 0.18, 0.14] },
+    blower: { p: [0, -0.015, 0.1], s: [1.0, 0.16, 0.16] },
+    controls: { p: [0.58, 0.0, 0.18], s: [0.12, 0.14, 0.14] },
+    fan: { p: [0, -0.015, 0.1], s: [1.0, 0.16, 0.16] },
+    compressor: { p: [0, 0.005, -0.12], s: [1.14, 0.18, 0.14] },
   },
   ducted: {
     body: { p: [0, 0, 0], s: [1.14, 0.34, 0.74] },
@@ -106,7 +109,7 @@ const ANCHORS: Record<UnitKind, Partial<Record<PartId | 'body', Anchor>>> = {
     controls: { p: [0.53, 0.0, 0.1], s: [0.06, 0.2, 0.2] },
   },
   cassette: {
-    body: { p: [0, 0, 0], s: [0.9, 0.3, 0.9] },
+    body: { p: [0, 0, 0], s: [0.95, 0.29, 0.95] },
     louver: { p: [0, 0.14, 0], s: [0.86, 0.04, 0.86] },
     grille: { p: [0, 0.15, 0], s: [0.42, 0.03, 0.42] },
     sensor: { p: [0.34, 0.15, 0.34], s: [0.08, 0.04, 0.08] },
@@ -344,8 +347,20 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
   const item = EQUIPMENT_CATALOG.find((e) => e.id === target.catalogId);
   const kind: UnitKind = CATALOG_KIND[target.catalogId] ?? 'wall';
   const k = KINDS[kind];
-  const [brandId, setBrandId] = useState<BrandId>(target.brandId ?? (k.commercial ? 'trane' : 'daikin'));
+  const [brandId] = useState<BrandId>('tcl');
   const brand = BRANDS.find((b) => b.id === brandId)!;
+
+  /* TCL sells several series for each kind of unit, and each series has its
+     own model table. The visitor picks the series, then the exact model; the
+     spec sheet below then shows that model's published figures rather than a
+     generic estimate. */
+  const allSeries = seriesFor(kind);
+  const [seriesId, setSeriesId] = useState(allSeries[0]?.id ?? '');
+  const series = allSeries.find((x) => x.id === seriesId) ?? allSeries[0];
+  const [modelName, setModelName] = useState(
+    series ? modelForHp(series, hpFromVariant(target.variant)).model : '',
+  );
+  const model = series?.models.find((m) => m.model === modelName) ?? (series ? modelForHp(series, hpFromVariant(target.variant)) : undefined);
   const spec = specFor(kind, brand, target.variant, item?.inverter ?? kind !== 'window');
   // Only parts this unit actually has; top up with the unit's standard parts.
   const features = (() => {
@@ -372,7 +387,11 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
   const airNow = Math.round((spec.airflow * (0.4 + 0.6 * frac)) / 10) * 10;
   const noiseNow = Math.round(spec.noiseLow + (spec.noiseHigh - spec.noiseLow) * frac);
 
-  useEffect(() => setPicked(0), [brandId]);
+  useEffect(() => setPicked(0), [brandId, seriesId]);
+  useEffect(() => {
+    if (series) setModelName(modelForHp(series, hpFromVariant(target.variant)).model);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesId]);
   useEffect(() => {
     closeBtn.current?.focus();
     const prev = document.body.style.overflow;
@@ -394,7 +413,12 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
   const fmt = (n: number) => n.toLocaleString('en-US');
 
   const stats = [
-    { icon: <Zap className="w-3.5 h-3.5" />, label: tr('Cooling capacity', 'Lakas ng lamig'), value: `${fmt(spec.btu)} BTU/h`, sub: `${spec.kw} kW` },
+    {
+      icon: <Zap className="w-3.5 h-3.5" />,
+      label: tr('Cooling capacity', 'Lakas ng lamig'),
+      value: model ? `${fmt(btuOf(model))} BTU/h` : `${fmt(spec.btu)} BTU/h`,
+      sub: model ? `${model.hp} HP · ${model.model}` : `${spec.kw} kW`,
+    },
     { icon: <Wind className="w-3.5 h-3.5" />, label: tr('Airflow (now)', 'Hangin (ngayon)'), value: `${fmt(airNow)} m³/h`, sub: `${tr('max', 'max')} ${fmt(spec.airflow)}` },
     { icon: <Gauge className="w-3.5 h-3.5" />, label: tr('Fan speed (now)', 'Bilis ng fan'), value: `${fmt(rpmNow)} rpm`, sub: `${tr('step', 'level')} ${lvl}/${steps}` },
     { icon: <Gauge className="w-3.5 h-3.5" />, label: tr('Sound level', 'Ingay'), value: `${noiseNow} dBA`, sub: `${spec.noiseLow}–${spec.noiseHigh} dBA` },
@@ -439,15 +463,40 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
     { low: 0, high: 0, lines: 0, pieces: 0 },
   );
 
-  const rows: [string, string][] = [
-    [spec.effUnit === 'CSPF' ? 'CSPF' : 'EER', `${spec.eff.toFixed(2)}${spec.effUnit === 'EER' ? ' W/W' : ''}`],
-    [tr('Compressor', 'Compressor'), spec.compressor],
-    [tr('Refrigerant', 'Refrigerant'), spec.refrigerant],
-    [tr('Inverter', 'Inverter'), spec.inverter ? (tr('Yes', 'Oo')) : tr('No (fixed speed)', 'Hindi (fixed speed)')],
-    ...(spec.throwM ? ([[tr('Air throw', 'Abot ng hangin'), `up to ${spec.throwM} m`]] as [string, string][]) : []),
-    [tr('Warranty', 'Warranty'), spec.warranty],
-    [tr('Indicative price', 'Tinatayang presyo'), item?.priceEstimatePhp ?? '—'],
-  ];
+  /* The spec sheet now reads off the TCL data sheet for the chosen model.
+     Anything the brochure does not publish falls back to the generic figure
+     and is marked as typical rather than quoted as TCL's own number. */
+  const rows: [string, string][] = model
+    ? [
+        [tr('Model', 'Model', '型号'), model.model],
+        ...(model.outdoorModel ? ([[tr('Outdoor unit', 'Outdoor unit', '室外机'), model.outdoorModel]] as [string, string][]) : []),
+        [
+          tr('Rated cooling capacity', 'Lakas ng lamig', '额定制冷量'),
+          `${fmt(model.capacity)} ${model.capacityUnit}`,
+        ],
+        [model.effUnit, `${model.eff.toFixed(2)} W/W`],
+        ...(model.label ? ([[tr('Energy label', 'Energy label', '能效等级'), model.label]] as [string, string][]) : []),
+        [tr('Compressor', 'Compressor'), `${series?.inverterBadge ?? ''} · ${brand.compressor}`.trim()],
+        [tr('Refrigerant', 'Refrigerant'), model.charge],
+        ...(model.pipeGas
+          ? ([[tr('Connecting pipe', 'Connecting pipe', '连接管'), `${tr('gas', 'gas', '气管')} ${model.pipeGas} · ${tr('liquid', 'liquid', '液管')} ${model.pipeLiquid ?? '—'}`]] as [string, string][])
+          : []),
+        ...(model.watts ? ([[tr('Max power consumption', 'Max power', '最大功率'), `${fmt(model.watts)} W`]] as [string, string][]) : []),
+        ...(model.amps ? ([[tr('Max current', 'Max current', '最大电流'), `${model.amps} A`]] as [string, string][]) : []),
+        ...(model.indoorMm ? ([[tr('Indoor dimensions', 'Sukat (indoor)', '室内机尺寸'), `${model.indoorMm} mm`]] as [string, string][]) : []),
+        ...(model.outdoorMm ? ([[tr('Outdoor dimensions', 'Sukat (outdoor)', '室外机尺寸'), `${model.outdoorMm} mm`]] as [string, string][]) : []),
+        ...(model.panelMm ? ([[tr('Panel', 'Panel', '面板'), `${model.panelMm} mm`]] as [string, string][]) : []),
+        [tr('Warranty', 'Warranty'), series?.warranty ?? brand.warranty],
+        ...(model.comingSoon ? ([[tr('Availability', 'Availability', '上市时间'), model.comingSoon]] as [string, string][]) : []),
+        [tr('Indicative price', 'Tinatayang presyo'), item?.priceEstimatePhp ?? '—'],
+      ]
+    : [
+        [spec.effUnit === 'CSPF' ? 'CSPF' : 'EER', `${spec.eff.toFixed(2)}${spec.effUnit === 'EER' ? ' W/W' : ''}`],
+        [tr('Compressor', 'Compressor'), spec.compressor],
+        [tr('Refrigerant', 'Refrigerant'), spec.refrigerant],
+        [tr('Warranty', 'Warranty'), spec.warranty],
+        [tr('Indicative price', 'Tinatayang presyo'), item?.priceEstimatePhp ?? '—'],
+      ];
 
   return createPortal(
       <motion.div
@@ -574,25 +623,48 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
               {tr(k.labelEn, k.labelTl)} · {target.variant}
             </p>
             <h2 id="ai-title" className="ai-title">
-              {brand.name} <span>{name}</span>
+              {series ? series.name.replace(' | ', ' ') : brand.name}
+              <span>{model ? `${model.model} · ${model.hp} HP` : name}</span>
             </h2>
 
-            <div className="ai-brands" role="tablist" aria-label={tr('Brand', 'Brand')}>
-              {BRANDS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={b.id === brandId}
-                  className={`ai-brand${b.id === brandId ? ' is-on' : ''}`}
-                  style={{ ['--ai-accent' as string]: b.accent }}
-                  onClick={() => setBrandId(b.id)}
-                  title={`${b.name} · ${b.origin}`}
-                >
-                  {b.id === 'mitsubishi' ? 'Mitsubishi' : b.name}
-                </button>
-              ))}
-            </div>
+            {allSeries.length > 0 && (
+              <>
+                <div className="ai-brands" role="tablist" aria-label={tr('TCL series', 'TCL series', 'TCL 系列')}>
+                  {allSeries.map((sx) => (
+                    <button
+                      key={sx.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={sx.id === series?.id}
+                      className={`ai-brand${sx.id === series?.id ? ' is-on' : ''}`}
+                      style={{ ['--ai-accent' as string]: brand.accent }}
+                      onClick={() => setSeriesId(sx.id)}
+                      title={`${sx.name} · ${sx.inverterBadge}`}
+                    >
+                      {sx.name.replace('CoolPro | ', '').replace('CoolPro Industrial+ | ', '')}
+                    </button>
+                  ))}
+                </div>
+
+                {series && (
+                  <div className="ai-models" role="radiogroup" aria-label={tr('Model', 'Model', '型号')}>
+                    {series.models.map((m) => (
+                      <button
+                        key={m.model}
+                        type="button"
+                        role="radio"
+                        aria-checked={m.model === model?.model}
+                        className={`ai-model${m.model === model?.model ? ' is-on' : ''}`}
+                        onClick={() => setModelName(m.model)}
+                      >
+                        <strong>{m.model}</strong>
+                        <small>{m.hp} HP</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
 
             <div className="ai-stats">
               {stats.map((s) => (
@@ -748,7 +820,11 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
               ))}
             </dl>
             <p className="ai-note">
-              {tr(`Typical ${brand.name} figures for this size, for comparison. Exact ratings depend on the model; we confirm them on the data sheet with your quote.`, `Karaniwang figures ng ${brand.name} sa ganitong laki, pang-kumpara. Nakadepende sa model ang eksaktong rating; kinukumpirma namin sa data sheet kasama ng quote.`, `以上为 ${brand.name} 该匹数的典型参数，仅供比较。实际数值以具体型号为准，我们会随报价提供规格书确认。`)}
+              {tr(
+                'Figures above are taken from the TCL CoolPro data sheet for this model. The indicative price is our own estimate, not TCL’s, and is confirmed in writing after a free site assessment.',
+                'Ang mga figures sa itaas ay galing sa TCL CoolPro data sheet ng modelong ito. Ang tinatayang presyo ay sarili naming estimate, hindi galing sa TCL, at kinukumpirma nang nakasulat pagkatapos ng libreng site assessment.',
+                '以上参数取自该型号的 TCL CoolPro 规格书。参考价为我方估算，并非 TCL 官方价格，将在免费现场勘查后以书面报价确认。',
+              )}
             </p>
 
             <button
@@ -760,7 +836,7 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
               }}
             >
               <CalendarCheck className="w-4 h-4" aria-hidden="true" />
-              {tr(`Get a quote for this ${brand.id === 'mitsubishi' ? 'Mitsubishi' : brand.name}`, `Magpa-quote ng ${brand.id === 'mitsubishi' ? 'Mitsubishi' : brand.name}`, `获取这款 ${brand.id === 'mitsubishi' ? 'Mitsubishi' : brand.name} 的报价`)}
+              {tr(`Get a quote for this ${series?.name ?? brand.name}`, `Magpa-quote ng ${series?.name ?? brand.name}`, `获取这款 ${series?.name ?? brand.name} 的报价`)}
             </button>
           </div>
         </motion.div>

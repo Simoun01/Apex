@@ -441,6 +441,40 @@ function useSpin(motionRef: MotionRef | undefined, axis: 'x' | 'y' | 'z', rate: 
 }
 
 /** Axial propeller facing +z, with a guard. */
+
+/** TCL's spiral outdoor fan guard: one continuous arm wound from hub to rim,
+ *  which is what the CoolPro condensers use instead of concentric rings. */
+export function SpiralGuard({ r, turns = 3.1, color = '#8e99a8' }: { r: number; turns?: number; color?: string }) {
+  const geo = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    const steps = 260;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const a = t * turns * Math.PI * 2;
+      const rad = r * (0.16 + 0.84 * t);
+      pts.push(new THREE.Vector3(Math.cos(a) * rad, Math.sin(a) * rad, 0));
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.0032, 6, false);
+  }, [r, turns]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <group>
+      <mesh geometry={geo}>
+        <meshStandardMaterial color={color} roughness={0.35} metalness={0.7} />
+      </mesh>
+      {/* outer rim and hub cap hold the spiral */}
+      <mesh>
+        <torusGeometry args={[r, 0.005, 8, 64]} />
+        <meshStandardMaterial color={color} roughness={0.35} metalness={0.7} />
+      </mesh>
+      <mesh>
+        <torusGeometry args={[r * 0.16, 0.004, 6, 32]} />
+        <meshStandardMaterial color={color} roughness={0.35} metalness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Propeller({
   r,
   motionRef,
@@ -488,13 +522,8 @@ export function Propeller({
       </group>
       {guard && (
         <group position={[0, 0, 0.032]}>
-          {[0.28, 0.48, 0.68, 0.86, 1].map((k) => (
-            <mesh key={k}>
-              <torusGeometry args={[r * k, 0.003, 6, 64]} />
-              <Metal color="#6b7686" rough={0.3} />
-            </mesh>
-          ))}
-          {Array.from({ length: 6 }, (_, i) => (
+          <SpiralGuard r={r} />
+          {Array.from({ length: 0 }, (_, i) => (
             <group key={i} rotation={[0, 0, (i * Math.PI) / 6]}>
               <B s={[r * 2, 0.004, 0.004]} m={<Metal color="#6b7686" />} shadow={false} />
             </group>
@@ -647,15 +676,17 @@ function useWallShell() {
   return useMemo(() => {
     const s = new THREE.Shape();
     // side profile: x = depth (z), y = height
-    s.moveTo(-0.06, -0.15);
-    s.lineTo(0.035, -0.15);
-    s.lineTo(0.1, -0.088);
-    s.quadraticCurveTo(0.13, 0.0, 0.119, 0.1);
-    s.quadraticCurveTo(0.113, 0.15, 0.07, 0.15);
-    s.lineTo(-0.06, 0.15);
+    // TCL CoolPro: 313 mm tall, 208 mm deep, with the soft full-width
+    // front radius and the long chamfered outlet along the bottom edge.
+    s.moveTo(-0.075, -0.1565);
+    s.lineTo(0.028, -0.1565);
+    s.lineTo(0.098, -0.09);
+    s.quadraticCurveTo(0.133, 0.0, 0.126, 0.105);
+    s.quadraticCurveTo(0.12, 0.1565, 0.072, 0.1565);
+    s.lineTo(-0.075, 0.1565);
     s.closePath();
     return new THREE.ExtrudeGeometry(s, {
-      depth: 0.97,
+      depth: 0.92,
       bevelEnabled: true,
       bevelThickness: 0.015,
       bevelSize: 0.008,
@@ -687,7 +718,7 @@ function WallModel({ brand, motionRef, companion }: ModelProps) {
       </Part>
 
       {/* Evaporator coil: two fin packs with copper hairpins */}
-      <Part id="coil" en="Evaporator coil" tl="Evaporator coil" dir={[0, 0.35, 1]} dist={0.32} at={[0, 0.13, 0.03]}>
+      <Part id="coil" en="Golden titanium fin evaporator coil" tl="Golden titanium fin evaporator coil" dir={[0, 0.35, 1]} dist={0.32} at={[0, 0.13, 0.03]}>
         <group position={[0, 0.03, 0.035]} rotation={[-0.32, 0, 0]}>
           <Fins count={120} size={[0.0016, 0.17, 0.034]} gap={0.0072} />
           {[-0.05, -0.016, 0.018, 0.052].map((y) => (
@@ -719,18 +750,18 @@ function WallModel({ brand, motionRef, companion }: ModelProps) {
           <CrossflowWheel len={0.82} r={0.045} motionRef={motionRef} />
         </group>
       </Part>
-      <Part id="motor" en="Fan motor" tl="Motor ng fan" dir={[1, 0, 0.4]} dist={0.36} at={[0.44, -0.02, 0]}>
+      <Part id="motor" en="Stepless DC inverter fan motor" tl="Stepless DC inverter fan motor" dir={[1, 0, 0.4]} dist={0.36} at={[0.44, -0.02, 0]}>
         <Motor p={[0.44, -0.075, 0.0]} rad={0.036} len={0.06} />
       </Part>
 
       {/* Control board */}
-      <Part id="pcb" en="Control board (PCB)" tl="Control board (PCB)" dir={[1, 0.25, 0.7]} dist={0.52} at={[0.43, 0.1, 0.02]}>
+      <Part id="pcb" en="High-stability DC PCB" tl="High-stability DC PCB" dir={[1, 0.25, 0.7]} dist={0.52} at={[0.43, 0.1, 0.02]}>
         <B p={[0.43, 0.04, -0.03]} s={[0.07, 0.15, 0.08]} m={<Plastic color="#e5e7eb" gloss={0.1} rough={0.6} />} />
         <Pcb p={[0.43, 0.04, 0.013]} s={[0.06, 0.13]} />
       </Part>
 
       {/* Filters */}
-      <Part id="filter" en="Washable air filters" tl="Air filter (nalalabhan)" dir={[0, 0.55, 1]} dist={0.5} at={[0, 0.17, 0.05]}>
+      <Part id="filter" en="QuadruPuri filter set" tl="QuadruPuri filter set" dir={[0, 0.55, 1]} dist={0.5} at={[0, 0.17, 0.05]}>
         {[-0.225, 0.225].map((x) => (
           <group key={x} position={[x, 0.12, 0.035]} rotation={[-0.45, 0, 0]}>
             <B s={[0.43, 0.004, 0.11]} m={<meshStandardMaterial color="#9aa8b8" transparent opacity={0.55} roughness={0.9} />} shadow={false} />
@@ -742,30 +773,41 @@ function WallModel({ brand, motionRef, companion }: ModelProps) {
       </Part>
 
       {/* Front cover (outer shell) */}
-      <Part id="panel" en="Front cover & panel" tl="Front cover at panel" dir={[0, 0.05, 1]} dist={0.68} at={[-0.25, 0.2, 0.12]}>
-        <mesh geometry={shell} rotation={[0, -Math.PI / 2, 0]} position={[0.485, 0, 0]} castShadow receiveShadow>
+      <Part id="panel" en="Front panel & Gentle Wind deflector" tl="Front panel at Gentle Wind deflector" dir={[0, 0.05, 1]} dist={0.68} at={[-0.25, 0.2, 0.12]}>
+        <mesh geometry={shell} rotation={[0, -Math.PI / 2, 0]} position={[0.46, 0, 0]} castShadow receiveShadow>
           <meshPhysicalMaterial color={brand.body} roughness={0.24} clearcoat={0.85} clearcoatRoughness={0.12} sheen={0.2} sheenColor="#ffffff" />
         </mesh>
         {/* Top intake grille */}
-        <Fins count={78} size={[0.004, 0.003, 0.12]} gap={0.0118} p={[0, 0.1515, 0.0]} color={brand.trim} metal={0} rough={0.6} />
-        {/* Brand accent line + display */}
-        <B p={[0, 0.118, 0.117]} s={[0.9, 0.004, 0.003]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={1.1} />} shadow={false} />
-        <RB p={[0.37, -0.025, 0.1175]} s={[0.11, 0.036, 0.004]} radius={0.0018} m={<meshPhysicalMaterial color="#0a0f1a" roughness={0.08} clearcoat={1} />} smooth={3} />
-        <group position={[0.37, -0.025, 0.1202]}>
-          <B p={[-0.017, 0, 0]} s={[0.022, 0.018, 0.001]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={1.4} />} shadow={false} />
-          <B p={[0.015, 0, 0]} s={[0.022, 0.018, 0.001]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={1.4} />} shadow={false} />
+        <Fins count={74} size={[0.004, 0.003, 0.12]} gap={0.0118} p={[0, 0.158, 0.0]} color={brand.trim} metal={0} rough={0.6} />
+        {/* FreshIN 3.0 circular display, set into the right of the panel */}
+        <group position={[0.3, 0.012, 0.1255]}>
+          <mesh>
+            <cylinderGeometry args={[0.038, 0.038, 0.004, 40]} />
+            <meshPhysicalMaterial color="#eef1f5" roughness={0.3} clearcoat={0.8} />
+          </mesh>
+          <mesh position={[0, 0, 0.0028]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.002, 40]} />
+            <meshPhysicalMaterial color="#0a0f1a" roughness={0.06} clearcoat={1} />
+          </mesh>
+          {/* set-point readout */}
+          <mesh position={[0, 0, 0.0045]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.019, 0.0022, 8, 40]} />
+            <meshStandardMaterial color="#7dd3fc" emissive="#7dd3fc" emissiveIntensity={1.3} toneMapped={false} />
+          </mesh>
         </group>
-        <mesh position={[-0.4, -0.04, 0.115]}>
-          <sphereGeometry args={[0.012, 24, 16]} />
+        {/* TCL red badge, bottom centre of the panel */}
+        <RB p={[0, -0.072, 0.1222]} s={[0.052, 0.018, 0.0025]} radius={0.002} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.25} />} smooth={3} />
+        {/* air-quality / IR receiver window */}
+        <mesh position={[-0.33, -0.03, 0.1215]}>
+          <sphereGeometry args={[0.009, 20, 14]} />
           <meshPhysicalMaterial color="#0b0f17" roughness={0.05} metalness={0.4} clearcoat={1} />
         </mesh>
-        <B p={[-0.33, 0.07, 0.1225]} s={[0.1, 0.012, 0.002]} m={<Metal color="#aab3bf" rough={0.25} />} shadow={false} />
         {/* Air outlet (dark slot on the chamfer) */}
         <B p={[0, -0.118, 0.07]} r={[-Math.PI / 4, 0, 0]} s={[0.9, 0.003, 0.078]} m={<Matte color="#0d121b" rough={0.95} />} shadow={false} />
       </Part>
 
       {/* Swing louver */}
-      <Part id="louver" en="Motorised swing louver" tl="Swing louver" dir={[0, -1, 0.9]} dist={0.5} at={[0.2, -0.16, 0.11]}>
+      <Part id="louver" en="4-way airflow louver" tl="4-way airflow louver" dir={[0, -1, 0.9]} dist={0.5} at={[0.2, -0.16, 0.11]}>
         <group position={[0, -0.128, 0.105]} ref={flap}>
           <B p={[0, 0, -0.034]} s={[0.88, 0.006, 0.068]} m={<Plastic color={brand.body} />} />
           <Fins count={9} size={[0.003, 0.03, 0.05]} gap={0.1} p={[0, 0.016, -0.03]} color={brand.trim} metal={0} rough={0.5} />
@@ -781,38 +823,43 @@ function WallModel({ brand, motionRef, companion }: ModelProps) {
 function CompanionOutdoor({ brand, motionRef, at }: ModelProps & { at: V3 }) {
   return (
     <group position={at} scale={0.62}>
-      <RB s={[0.78, 0.56, 0.3]} radius={0.02} m={<Painted color={brand.body} />} />
-      <group position={[-0.1, 0, 0.152]}>
-        <Propeller r={0.21} motionRef={motionRef} rate={11} color="#4b5563" />
+      <RB s={[0.777, 0.498, 0.29]} radius={0.018} m={<Painted color={brand.body} />} />
+      <group position={[-0.1, -0.015, 0.147]}>
+        <Propeller r={0.195} motionRef={motionRef} rate={11} color="#4b5563" />
       </group>
-      <Fins count={12} size={[0.07, 0.006, 0.01]} gap={0.036} axis="y" p={[0.29, 0, 0.152]} color={brand.trim} />
+      <Fins count={12} size={[0.07, 0.006, 0.01]} gap={0.032} axis="y" p={[0.29, -0.02, 0.147]} color={brand.trim} />
+      <RB p={[0.3, -0.195, 0.148]} s={[0.07, 0.026, 0.003]} radius={0.003} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.22} />} smooth={3} />
       <Compressor p={[0.3, -0.06, 0]} h={0.3} rad={0.09} />
       <B p={[0.395, -0.18, 0.08]} s={[0.04, 0.04, 0.04]} m={<meshStandardMaterial {...BRASS} />} />
     </group>
   );
 }
 
-/** Full-size split-type outdoor condenser (about 0.78 × 0.56 × 0.30 m), front facing +z. */
+/** TCL split-type outdoor condenser at its published size, 777 × 498 × 290 mm,
+ *  front facing +z: spiral fan guard, louvred discharge and the red badge. */
 export function OutdoorCondenser({ brand, motionRef }: ModelProps) {
   return (
     <group>
       <Part id="casing" en="Outdoor cabinet" tl="Outdoor cabinet" dir={[0, 1, 0]} dist={0.42} at={[0.2, 0.3, 0.1]}>
-        <RB s={[0.78, 0.56, 0.3]} radius={0.02} m={<Painted color={brand.body} />} />
-        <Fins count={12} size={[0.18, 0.006, 0.01]} gap={0.036} axis="y" p={[0.27, 0, 0.152]} color={brand.trim} />
-        <B p={[0.26, 0.18, 0.152]} s={[0.12, 0.05, 0.004]} m={<Matte color="#cbd5e1" />} shadow={false} />
+        <RB s={[0.777, 0.498, 0.29]} radius={0.018} m={<Painted color={brand.body} />} />
+        {/* right-hand service bay louvres */}
+        <Fins count={12} size={[0.16, 0.006, 0.01]} gap={0.032} axis="y" p={[0.28, -0.02, 0.147]} color={brand.trim} />
+        {/* TCL red badge, lower right as on the CoolPro cabinets */}
+        <RB p={[0.3, -0.195, 0.148]} s={[0.07, 0.026, 0.003]} radius={0.003} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.22} />} smooth={3} />
+        <B p={[0.26, 0.18, 0.148]} s={[0.1, 0.045, 0.004]} m={<Matte color="#cbd5e1" />} shadow={false} />
       </Part>
-      <Part id="fan" en="Condenser fan & guard" tl="Condenser fan" dir={[0, 0, 1]} dist={0.32} at={[-0.1, 0.24, 0.2]}>
+      <Part id="fan" en="Advanced 3D propeller fan" tl="Advanced 3D propeller fan" dir={[0, 0, 1]} dist={0.32} at={[-0.1, 0.24, 0.2]}>
         <group position={[-0.1, 0, 0.152]}>
           <Propeller r={0.21} motionRef={motionRef} rate={11} color="#4b5563" />
         </group>
       </Part>
-      <Part id="compressor" en="Inverter compressor" tl="Inverter compressor" dir={[1, 0, 0.3]} dist={0.42} at={[0.27, 0.05, 0]}>
+      <Part id="compressor" en="Twin rotary DC inverter compressor" tl="Twin rotary DC inverter compressor" dir={[1, 0, 0.3]} dist={0.42} at={[0.27, 0.05, 0]}>
         <Compressor p={[0.25, -0.06, -0.02]} h={0.3} rad={0.075} />
       </Part>
-      <Part id="coil" en="Condenser coil" tl="Condenser coil" dir={[0, 0, -1]} dist={0.3} at={[0, 0.3, -0.17]}>
+      <Part id="coil" en="Condenser coil (copper U bends)" tl="Condenser coil (copper U bends)" dir={[0, 0, -1]} dist={0.3} at={[0, 0.3, -0.17]}>
         <Fins count={60} size={[0.0016, 0.5, 0.012]} gap={0.012} p={[0, 0, -0.152]} />
       </Part>
-      <Part id="ports" en="Service valves" tl="Service valves" dir={[1, -0.3, 0.6]} dist={0.3} at={[0.35, -0.25, 0.18]}>
+      <Part id="ports" en="R32 service valves" tl="R32 service valves" dir={[1, -0.3, 0.6]} dist={0.3} at={[0.35, -0.25, 0.18]}>
         {[0.33, 0.37].map((x) => (
           <Cyl key={x} p={[x, -0.2, 0.17]} r={[Math.PI / 2, 0, 0]} rad={0.012} len={0.04} m={<meshStandardMaterial {...BRASS} />} />
         ))}
@@ -837,11 +884,11 @@ function FloorModel({ brand, motionRef, companion }: ModelProps) {
         <RB p={[0, 0, -0.04]} s={[0.52, 1.72, 0.24]} radius={0.05} m={<Plastic color={brand.trim} gloss={0.2} />} />
         <RB p={[0, -0.86, 0]} s={[0.56, 0.03, 0.34]} radius={0.012} m={<Matte color="#2a313c" />} />
       </Part>
-      <Part id="coil" en="Evaporator coil" tl="Evaporator coil" dir={[0, 0, 1]} dist={0.16} at={[0, -0.05, 0.08]}>
+      <Part id="coil" en="Golden titanium fin evaporator coil" tl="Golden titanium fin evaporator coil" dir={[0, 0, 1]} dist={0.16} at={[0, -0.05, 0.08]}>
         <Fins count={60} size={[0.0016, 0.6, 0.05]} gap={0.0072} p={[0, -0.1, 0.03]} />
         <HairpinEnds x={0.22} ys={[-0.3, -0.15, 0, 0.15]} z={0.03} r={0.018} />
       </Part>
-      <Part id="blower" en="Vertical blower fan" tl="Blower fan" dir={[0, 0.2, 1]} dist={0.3} at={[0, 0.72, 0.08]}>
+      <Part id="blower" en="Stepless DC inverter blower" tl="Stepless DC inverter blower" dir={[0, 0.2, 1]} dist={0.3} at={[0, 0.72, 0.08]}>
         <group position={[0, 0.42, 0.04]} rotation={[0, 0, Math.PI / 2]}>
           <CrossflowWheel len={0.58} r={0.06} motionRef={motionRef} />
         </group>
@@ -898,7 +945,7 @@ function WindowModel({ brand, motionRef }: ModelProps) {
           </group>
         ))}
       </Part>
-      <Part id="condenser" en="Condenser coil" tl="Condenser coil" dir={[0, 0, -1]} dist={0.42} at={[0.15, 0.1, -0.34]}>
+      <Part id="condenser" en="Condenser coil (copper U bends)" tl="Condenser coil (copper U bends)" dir={[0, 0, -1]} dist={0.42} at={[0.15, 0.1, -0.34]}>
         <Fins count={80} size={[0.0016, 0.34, 0.05]} gap={0.0072} p={[0, 0, -0.31]} />
         <HairpinEnds x={-0.29} ys={[-0.12, -0.04, 0.04, 0.12]} z={-0.31} r={0.02} />
         <Fins count={14} size={[0.58, 0.006, 0.006]} gap={0.025} axis="y" p={[0, 0, -0.345]} color={brand.trim} metal={0.3} />
@@ -908,10 +955,10 @@ function WindowModel({ brand, motionRef }: ModelProps) {
           <Propeller r={0.15} motionRef={motionRef} rate={10} guard={false} />
         </group>
       </Part>
-      <Part id="motor" en="Dual-shaft fan motor" tl="Dual-shaft motor" dir={[0, 1, 0]} dist={0.28} at={[-0.07, 0.1, -0.08]}>
+      <Part id="motor" en="Dual-shaft DC fan motor" tl="Dual-shaft DC motor" dir={[0, 1, 0]} dist={0.28} at={[-0.07, 0.1, -0.08]}>
         <Motor p={[-0.07, 0.0, -0.08]} r={[0, Math.PI / 2, 0]} rad={0.06} len={0.12} />
       </Part>
-      <Part id="compressor" en="Rotary compressor" tl="Rotary compressor" dir={[1, 0, 0]} dist={0.42} at={[0.2, 0.08, -0.12]}>
+      <Part id="compressor" en="Rotary DC inverter compressor" tl="Rotary DC inverter compressor" dir={[1, 0, 0]} dist={0.42} at={[0.2, 0.08, -0.12]}>
         <Compressor p={[0.19, -0.06, -0.12]} h={0.24} rad={0.068} />
         <Pipe pts={[[0.2, 0.08, -0.12], [0.22, 0.14, -0.2], [0.24, 0.12, -0.28]]} r={0.006} />
       </Part>
@@ -920,7 +967,7 @@ function WindowModel({ brand, motionRef }: ModelProps) {
           <BlowerWheel r={0.1} w={0.07} motionRef={motionRef} />
         </group>
       </Part>
-      <Part id="coil" en="Evaporator coil" tl="Evaporator coil" dir={[-0.3, 0.2, 1]} dist={0.3} at={[-0.07, 0.17, 0.25]}>
+      <Part id="coil" en="Golden titanium fin evaporator coil" tl="Golden titanium fin evaporator coil" dir={[-0.3, 0.2, 1]} dist={0.3} at={[-0.07, 0.17, 0.25]}>
         <Fins count={58} size={[0.0016, 0.32, 0.045]} gap={0.0072} p={[-0.07, 0.0, 0.25]} />
         <HairpinEnds x={0.14} ys={[-0.1, 0, 0.1]} z={0.25} r={0.016} />
       </Part>
@@ -928,11 +975,11 @@ function WindowModel({ brand, motionRef }: ModelProps) {
         <B p={[0.24, 0.0, 0.24]} s={[0.1, 0.3, 0.08]} m={<Painted color="#cfd5dd" />} />
         <Pcb p={[0.24, 0.0, 0.283]} s={[0.08, 0.2]} />
       </Part>
-      <Part id="filter" en="Washable filter" tl="Filter" dir={[0, 0.15, 1]} dist={0.4} at={[-0.07, 0.1, 0.32]}>
+      <Part id="filter" en="Washable filter (cleaning reminder)" tl="Washable filter (may reminder)" dir={[0, 0.15, 1]} dist={0.4} at={[-0.07, 0.1, 0.32]}>
         <B p={[-0.07, 0.02, 0.31]} s={[0.44, 0.3, 0.006]} m={<meshStandardMaterial color="#9aa8b8" transparent opacity={0.6} roughness={0.9} />} shadow={false} />
         <Fins count={20} size={[0.002, 0.3, 0.007]} gap={0.022} p={[-0.07, 0.02, 0.312]} color="#cbd5e1" metal={0} />
       </Part>
-      <Part id="panel" en="Front grille & controls" tl="Front grille at controls" dir={[0, 0, 1]} dist={0.56} at={[-0.2, 0.2, 0.36]}>
+      <Part id="panel" en="Front grille & control panel" tl="Front grille at control panel" dir={[0, 0, 1]} dist={0.56} at={[-0.2, 0.2, 0.36]}>
         <RB p={[0, 0, 0.338]} s={[0.63, 0.41, 0.03]} radius={0.012} m={<meshPhysicalMaterial color={brand.body} roughness={0.28} clearcoat={0.7} clearcoatRoughness={0.15} />} />
         <Fins count={11} size={[0.42, 0.008, 0.022]} gap={0.02} axis="y" p={[-0.07, 0.1, 0.356]} color={brand.trim} metal={0} rough={0.45} />
         <B p={[-0.07, -0.08, 0.354]} s={[0.42, 0.13, 0.004]} m={<Matte color="#151b25" />} shadow={false} />
@@ -963,7 +1010,7 @@ function VrfModel({ brand, motionRef }: ModelProps) {
           [-0.37, 0.37].map((z) => <B key={`${x}${z}`} p={[x, 0, z]} s={[0.025, 1.52, 0.025]} m={<Painted color={brand.body} />} />),
         )}
       </Part>
-      <Part id="coil" en="Three-sided condenser coil" tl="Three-sided condenser coil" at={[-0.3, 0.55, 0.38]}>
+      <Part id="coil" en="Condenser coil (copper U bends)" tl="Condenser coil (copper U bends)" at={[-0.3, 0.55, 0.38]}>
         <Fins count={150} size={[0.0016, 0.9, 0.04]} gap={0.006} p={[0, 0.12, 0.34]} />
         {[-0.44, 0.44].map((x) => (
           <Fins key={x} count={110} size={[0.04, 0.9, 0.0016]} gap={0.006} axis="z" p={[x, 0.12, -0.02]} />
@@ -973,14 +1020,14 @@ function VrfModel({ brand, motionRef }: ModelProps) {
         ))}
         <Fins count={32} size={[0.9, 0.006, 0.01]} gap={0.028} axis="y" p={[0, 0.12, 0.372]} color={brand.trim} metal={0.4} />
       </Part>
-      <Part id="compressor" en="Inverter scroll compressor" tl="Inverter scroll compressor" dir={[-0.4, 0, 1]} dist={0.5} at={[-0.2, -0.26, 0.1]}>
+      <Part id="compressor" en="Twin rotary DC inverter compressor" tl="Twin rotary DC inverter compressor" dir={[-0.4, 0, 1]} dist={0.5} at={[-0.2, -0.26, 0.1]}>
         <Compressor p={[-0.2, -0.5, 0.05]} h={0.42} rad={0.13} scroll />
       </Part>
-      <Part id="controls" en="Inverter PCB & control box" tl="Inverter PCB at control box" dir={[1, 0, 0.7]} dist={0.6} at={[0.3, -0.2, 0.3]}>
+      <Part id="controls" en="Inverter PCB & leakage alarm" tl="Inverter PCB at leakage alarm" dir={[1, 0, 0.7]} dist={0.6} at={[0.3, -0.2, 0.3]}>
         <B p={[0.3, -0.34, 0.24]} s={[0.24, 0.2, 0.08]} m={<Painted color="#cfd6de" />} />
         <Pcb p={[0.3, -0.34, 0.283]} s={[0.2, 0.16]} />
       </Part>
-      <Part id="ports" en="Brass service valves" tl="Brass service valves" dir={[1, -0.2, 0.6]} dist={0.42} at={[0.36, -0.62, 0.44]}>
+      <Part id="ports" en="Branch service valves" tl="Branch service valves" dir={[1, -0.2, 0.6]} dist={0.42} at={[0.36, -0.62, 0.44]}>
         {[0.32, 0.41].map((x) => (
           <group key={x}>
             <Cyl p={[x, -0.68, 0.4]} r={[Math.PI / 2, 0, 0]} rad={0.022} len={0.06} m={<meshStandardMaterial {...BRASS} />} />
@@ -997,7 +1044,7 @@ function VrfModel({ brand, motionRef }: ModelProps) {
           <B key={x} p={[x, -0.5, 0.394]} s={[0.012, 0.06, 0.004]} m={<Metal />} shadow={false} />
         ))}
       </Part>
-      <Part id="fan" en="Top-discharge propeller fan" tl="Propeller fan" dir={[0, 1, 0]} dist={0.32} at={[0.3, 0.85, 0]}>
+      <Part id="fan" en="Advanced 3D propeller fan" tl="Advanced 3D propeller fan" dir={[0, 1, 0]} dist={0.32} at={[0.3, 0.85, 0]}>
         <group position={[0, 0.76, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <Propeller r={0.32} motionRef={motionRef} rate={8} blades={4} guard={false} />
         </group>
@@ -1026,70 +1073,79 @@ function VrfModel({ brand, motionRef }: ModelProps) {
 
 /* ── Packaged rooftop unit ── */
 
+/* ── Floor-ceiling indoor unit — CoolPro Industrial+ 18TCHC/CHI2 … 60TCC/CHI2.
+      A long, slim cabinet (1275 × 235 × 675 mm on the 3–4 HP sizes) that
+      mounts either under a ceiling or on the floor, with a full-length
+      discharge grille along the front edge. The compressor and condenser live
+      in the matched TCHC2 outdoor unit, not in this box.                     */
+
 function PackagedModel({ brand, motionRef }: ModelProps) {
+  const flap = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const sp = motionRef ? motionRef.current.speed : 0.5;
+    if (flap.current) flap.current.rotation.x = 0.5 + Math.sin(clock.elapsedTime * (0.6 + sp * 0.6)) * 0.28;
+  });
+  const W = 1.275;
+  const H = 0.235;
+  const D = 0.675;
   return (
     <group>
-      <Part id="casing" en="Cabinet & roof curb rail" tl="Cabinet at curb rail" at={[0.7, -0.46, -0.4]}>
-        <B p={[0, -0.43, 0]} s={[1.64, 0.05, 1.1]} m={<Painted color="#2a323e" />} />
-        <B p={[0, 0, -0.535]} s={[1.6, 0.82, 0.012]} m={<Painted color={brand.body} />} />
-        {[-0.795, 0.795].map((x) => (
-          <B key={x} p={[x, 0, 0]} s={[0.012, 0.82, 1.08]} m={<Painted color={brand.body} />} />
-        ))}
-        <B p={[-0.05, 0, 0.0]} s={[0.012, 0.8, 1.06]} m={<Matte color="#9aa3ad" />} />
+      <Part id="casing" en="Cabinet, dual drainage & drain pump" tl="Cabinet, dual drainage at drain pump" at={[0.56, -0.1, -0.24]}>
+        {/* galvanised body shell */}
+        <RB p={[0, -0.012, -0.03]} s={[W - 0.03, H - 0.02, D - 0.06]} radius={0.012} smooth={3} m={<Metal color="#c3ccd6" rough={0.5} metal={0.45} />} />
+        {/* drain pan and the built-in drain pump on the left end */}
+        <B p={[0, -0.112, 0.05]} s={[W - 0.12, 0.014, 0.3]} m={<Plastic color="#b9c2cd" gloss={0.2} />} />
+        <Cyl p={[-0.5, -0.07, 0.12]} rad={0.038} len={0.08} m={<Painted color="#5b6676" />} />
+        <Cyl p={[-0.6, -0.09, 0.12]} r={[0, 0, Math.PI / 2]} rad={0.009} len={0.1} m={<Matte color="#64748b" />} />
       </Part>
-      <Part id="coil" en="Condenser coil" tl="Condenser coil" dir={[-0.4, 0, 1]} dist={0.32} at={[-0.52, 0.3, 0.52]}>
-        <Fins count={90} size={[0.0016, 0.7, 0.04]} gap={0.0064} p={[-0.52, 0, 0.5]} />
-        <Fins count={18} size={[0.004, 0.7, 0.008]} gap={0.03} p={[-0.52, 0, 0.535]} color={brand.trim} metal={0.3} />
-      </Part>
-      <Part id="compressor" en="Twin scroll compressors" tl="Twin scroll compressors" dir={[0, 0, 1]} dist={0.62} at={[-0.35, 0.02, 0.12]}>
-        <Compressor p={[-0.55, -0.2, 0.0]} h={0.36} rad={0.11} scroll />
-        <Compressor p={[-0.22, -0.2, 0.0]} h={0.36} rad={0.11} scroll />
-      </Part>
-      <Part id="blower" en="Supply-air blower" tl="Supply-air blower" dir={[0.3, 0, 1]} dist={0.5} at={[0.4, 0.14, 0.0]}>
-        <group position={[0.4, -0.05, 0.0]}>
-          <Cyl r={[0, 0, Math.PI / 2]} rad={0.2} len={0.3} open m={<meshPhysicalMaterial color="#5b6676" roughness={0.45} metalness={0.5} side={THREE.DoubleSide} />} />
-          <BlowerWheel r={0.17} w={0.26} motionRef={motionRef} axis="x" />
+
+      <Part id="coil" en="Golden titanium fin evaporator coil" tl="Golden titanium fin evaporator coil" dir={[0, 0.4, -0.6]} dist={0.26} at={[0, 0.04, -0.18]}>
+        <group position={[0, 0.005, -0.12]} rotation={[0.42, 0, 0]}>
+          <Fins count={150} size={[0.0016, 0.17, 0.05]} gap={0.0072} />
+          {[-0.05, 0.0, 0.05].map((y) => (
+            <Cyl key={y} p={[0, y, 0]} r={[0, 0, Math.PI / 2]} rad={0.0045} len={W - 0.14} m={<meshStandardMaterial {...COPPER} />} seg={12} />
+          ))}
         </group>
-        <Motor p={[0.66, -0.05, 0.0]} rad={0.06} len={0.12} />
       </Part>
-      <Part id="controls" en="Control panel" tl="Control panel" dir={[1, 0, 0.5]} dist={0.5} at={[0.62, 0.3, 0.42]}>
-        <B p={[0.62, 0.2, 0.4]} s={[0.2, 0.24, 0.1]} m={<Painted color="#d6dce3" />} />
-        <Pcb p={[0.62, 0.2, 0.452]} s={[0.17, 0.2]} />
-      </Part>
-      <Part id="panel" en="Hinged access panels" tl="Access panels" dir={[0, 0, 1]} dist={0.9} at={[0.3, 0.3, 0.56]}>
-        {[0.0, 0.3, 0.6].map((x) => (
-          <group key={x}>
-            <RB p={[x, -0.02, 0.548]} s={[0.28, 0.72, 0.014]} radius={0.004} smooth={3} m={<Painted color={brand.body} />} />
-            <B p={[x + 0.1, -0.02, 0.558]} s={[0.018, 0.08, 0.01]} m={<Metal color="#475569" />} />
-            <Fins count={8} size={[0.2, 0.006, 0.004]} gap={0.016} axis="y" p={[x, 0.26, 0.557]} color={brand.trim} metal={0.2} />
+
+      <Part id="blower" en="Supply-air blower (stepless DC)" tl="Supply-air blower (stepless DC)" dir={[0, -0.4, 1]} dist={0.34} at={[-0.3, -0.03, 0.12]}>
+        {[-0.34, 0.0, 0.34].map((x) => (
+          <group key={x} position={[x, -0.015, 0.1]}>
+            <BlowerWheel r={0.072} w={0.2} motionRef={motionRef} axis="x" />
           </group>
         ))}
-        <B p={[0.6, 0.22, 0.558]} s={[0.1, 0.04, 0.003]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.9} />} shadow={false} />
+        <Motor p={[0.56, -0.015, 0.1]} rad={0.045} len={0.09} />
       </Part>
-      <Part id="fan" en="Condenser fans" tl="Condenser fans" dir={[0, 1, 0]} dist={0.28} at={[-0.36, 0.5, 0.1]}>
-        {[-0.36, 0.36].map((x) => (
-          <group key={x} position={[x, 0.37, -0.14]} rotation={[-Math.PI / 2, 0, 0]}>
-            <Propeller r={0.26} motionRef={motionRef} rate={8} blades={4} guard={false} />
-          </group>
-        ))}
+
+      <Part id="filter" en="Return-air filter" tl="Return-air filter" dir={[0, 1, -0.3]} dist={0.4} at={[0.2, 0.13, -0.2]}>
+        <B p={[0, 0.1, -0.18]} s={[W - 0.16, 0.006, 0.3]} m={<meshStandardMaterial color="#9aa8b8" transparent opacity={0.6} roughness={0.9} />} shadow={false} />
       </Part>
-      <Part id="top" en="Top cover & fan guards" tl="Top cover" dir={[0, 1, 0]} dist={0.62} at={[0.55, 0.48, 0.3]}>
-        <RB p={[0, 0.415, 0]} s={[1.62, 0.03, 1.1]} radius={0.008} smooth={3} m={<Painted color={brand.body} />} />
-        {[-0.36, 0.36].map((x) => (
-          <group key={x} position={[x, 0.435, -0.14]} rotation={[-Math.PI / 2, 0, 0]}>
-            {[0.1, 0.18, 0.27].map((k) => (
-              <mesh key={k}>
-                <torusGeometry args={[k, 0.004, 6, 64]} />
-                <Metal color="#5b6676" />
-              </mesh>
-            ))}
-            {Array.from({ length: 4 }, (_, i) => (
-              <group key={i} rotation={[0, 0, (i * Math.PI) / 4]}>
-                <B s={[0.54, 0.005, 0.005]} m={<Metal color="#5b6676" />} shadow={false} />
-              </group>
-            ))}
-          </group>
-        ))}
+
+      <Part id="controls" en="Control box & display" tl="Control box at display" dir={[1, 0, 0.5]} dist={0.44} at={[0.6, 0.06, 0.2]}>
+        <B p={[0.58, 0.0, 0.18]} s={[0.1, 0.12, 0.12]} m={<Painted color="#d6dce3" />} />
+        <Pcb p={[0.58, 0.0, 0.243]} s={[0.08, 0.1]} />
+      </Part>
+
+      <Part id="panel" en="Front panel & discharge grille" tl="Front panel at discharge grille" dir={[0, 0.2, 1]} dist={0.6} at={[-0.4, 0.07, 0.34]}>
+        {/* moulded front face */}
+        <RB p={[0, 0, 0.318]} s={[W, H, 0.04]} radius={0.016} m={<meshPhysicalMaterial color={brand.body} roughness={0.26} clearcoat={0.8} clearcoatRoughness={0.12} />} />
+        {/* return-air grille along the top edge */}
+        <Fins count={60} size={[0.006, 0.004, 0.16]} gap={0.019} p={[0, 0.112, 0.25]} color={brand.trim} metal={0} rough={0.6} />
+        {/* TCL badge, right of the discharge */}
+        <RB p={[0.52, -0.055, 0.342]} s={[0.055, 0.019, 0.003]} radius={0.002} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.22} />} smooth={3} />
+        {/* dark discharge slot the louver sweeps */}
+        <B p={[0, -0.072, 0.3]} s={[W - 0.12, 0.05, 0.004]} m={<Matte color="#0d121b" rough={0.95} />} shadow={false} />
+      </Part>
+
+      <Part id="louver" en="Full-length discharge louver" tl="Full-length discharge louver" dir={[0, -1, 0.8]} dist={0.42} at={[0.3, -0.12, 0.3]}>
+        <group position={[0, -0.072, 0.318]} ref={flap}>
+          <B p={[0, 0, 0.012]} s={[W - 0.13, 0.006, 0.05]} m={<Plastic color={brand.body} />} />
+          <Fins count={11} size={[0.004, 0.028, 0.04]} gap={0.1} p={[0, 0.012, 0.012]} color={brand.trim} metal={0} rough={0.5} />
+        </group>
+      </Part>
+
+      <Part id="top" en="Top cover" tl="Top cover" dir={[0, 1, 0]} dist={0.46} at={[0.45, 0.16, 0.0]}>
+        <RB p={[0, 0.118, -0.03]} s={[W, 0.014, D - 0.05]} radius={0.008} smooth={3} m={<Painted color={brand.body} />} />
       </Part>
     </group>
   );
@@ -1100,7 +1156,7 @@ function PackagedModel({ brand, motionRef }: ModelProps) {
 function DuctedModel({ brand, motionRef }: ModelProps) {
   return (
     <group>
-      <Part id="casing" en="Galvanised casing" tl="Galvanised casing" at={[-0.4, -0.17, 0.3]}>
+      <Part id="casing" en="Galvanised casing & drain pump" tl="Galvanised casing at drain pump" at={[-0.4, -0.17, 0.3]}>
         <B p={[0, -0.145, 0]} s={[1.1, 0.01, 0.7]} m={<Metal color="#a7b3c2" rough={0.5} metal={0.55} />} />
         {[-0.545, 0.545].map((x) => (
           <B key={x} p={[x, 0, 0]} s={[0.01, 0.3, 0.7]} m={<Metal color="#a7b3c2" rough={0.5} metal={0.55} />} />
@@ -1109,13 +1165,13 @@ function DuctedModel({ brand, motionRef }: ModelProps) {
           [-0.3, 0.3].map((z) => <B key={`${x}${z}`} p={[x, 0.2, z]} s={[0.012, 0.12, 0.012]} m={<Metal color="#64748b" />} />),
         )}
       </Part>
-      <Part id="coil" en="Evaporator coil" tl="Evaporator coil" dir={[0, 0.5, -0.4]} dist={0.22} at={[0, 0.06, -0.1]}>
+      <Part id="coil" en="Golden titanium fin evaporator coil" tl="Golden titanium fin evaporator coil" dir={[0, 0.5, -0.4]} dist={0.22} at={[0, 0.06, -0.1]}>
         <group position={[0, 0, -0.1]} rotation={[0.5, 0, 0]}>
           <Fins count={140} size={[0.0016, 0.28, 0.05]} gap={0.0072} />
           <HairpinEnds x={0.51} ys={[-0.09, 0, 0.09]} z={0} r={0.018} />
         </group>
       </Part>
-      <Part id="blower" en="Twin centrifugal blowers" tl="Twin centrifugal blowers" dir={[0, 1, 0.3]} dist={0.32} at={[0, 0.06, 0.18]}>
+      <Part id="blower" en="Twin centrifugal blowers (stepless DC)" tl="Twin centrifugal blowers (stepless DC)" dir={[0, 1, 0.3]} dist={0.32} at={[0, 0.06, 0.18]}>
         {[-0.24, 0.24].map((x) => (
           <group key={x} position={[x, -0.01, 0.18]}>
             <Cyl r={[0, 0, Math.PI / 2]} rad={0.11} len={0.22} open m={<meshPhysicalMaterial color="#5b6676" roughness={0.45} metalness={0.5} side={THREE.DoubleSide} />} />
@@ -1124,7 +1180,7 @@ function DuctedModel({ brand, motionRef }: ModelProps) {
         ))}
         <Motor p={[0, -0.01, 0.18]} rad={0.055} len={0.12} />
       </Part>
-      <Part id="controls" en="Control box" tl="Control box" dir={[1, 0, 0]} dist={0.32} at={[0.6, 0.06, 0.1]}>
+      <Part id="controls" en="Control box & static pressure setting" tl="Control box at static pressure" dir={[1, 0, 0]} dist={0.32} at={[0.6, 0.06, 0.1]}>
         <B p={[0.575, 0, 0.1]} s={[0.04, 0.2, 0.22]} m={<Painted color="#e5e7eb" />} />
         <B p={[0.597, 0.05, 0.1]} s={[0.004, 0.02, 0.12]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.9} />} shadow={false} />
       </Part>
@@ -1157,18 +1213,19 @@ function CassetteModel({ brand, motionRef }: ModelProps) {
   });
   return (
     <group>
-      <Part id="casing" en="Body & drain pan" tl="Body at drain pan" dir={[0, -1, 0]} dist={0.32} at={[0.38, -0.12, 0.3]}>
-        <RB p={[0, -0.06, 0]} s={[0.72, 0.22, 0.72]} radius={0.012} smooth={3} m={<Metal color="#c3ccd6" rough={0.45} metal={0.5} />} />
-        <B p={[0, 0.06, 0]} s={[0.7, 0.02, 0.7]} m={<Plastic color="#d8dee5" gloss={0.1} />} />
+      <Part id="casing" en="Body, drain pan & built-in drain pump" tl="Body, drain pan at drain pump" dir={[0, -1, 0]} dist={0.32} at={[0.38, -0.12, 0.3]}>
+        {/* 840 × 840 × 245 body */}
+        <RB p={[0, -0.055, 0]} s={[0.84, 0.245, 0.84]} radius={0.012} smooth={3} m={<Metal color="#c3ccd6" rough={0.45} metal={0.5} />} />
+        <B p={[0, 0.072, 0]} s={[0.82, 0.02, 0.82]} m={<Plastic color="#d8dee5" gloss={0.1} />} />
       </Part>
-      <Part id="coil" en="Square evaporator coil" tl="Square evaporator coil" dir={[0, 0.1, 0]} dist={0.1} at={[0.28, 0.12, 0.28]}>
+      <Part id="coil" en="Square evaporator coil (golden fin)" tl="Square evaporator coil (golden fin)" dir={[0, 0.1, 0]} dist={0.1} at={[0.28, 0.12, 0.28]}>
         {[0, 1, 2, 3].map((i) => (
           <group key={i} rotation={[0, (i * Math.PI) / 2, 0]}>
             <Fins count={70} size={[0.0016, 0.12, 0.035]} gap={0.0072} p={[0, 0.0, 0.25]} />
           </group>
         ))}
       </Part>
-      <Part id="fan" en="Turbo (centrifugal) fan" tl="Turbo fan" dir={[0, 1, 0]} dist={0.34} at={[0, 0.12, 0.15]}>
+      <Part id="fan" en="Turbo fan (stepless DC motor)" tl="Turbo fan (stepless DC motor)" dir={[0, 1, 0]} dist={0.34} at={[0, 0.12, 0.15]}>
         <group ref={fan}>
           {Array.from({ length: 9 }, (_, i) => (
             <group key={i} rotation={[0, (i * Math.PI * 2) / 9, 0]}>
@@ -1182,14 +1239,17 @@ function CassetteModel({ brand, motionRef }: ModelProps) {
           </mesh>
         </group>
       </Part>
-      <Part id="filter" en="Washable filter" tl="Filter" dir={[0, 1, 0]} dist={0.52} at={[0.1, 0.16, -0.12]}>
+      <Part id="filter" en="Washable filter (cleaning reminder)" tl="Washable filter (may reminder)" dir={[0, 1, 0]} dist={0.52} at={[0.1, 0.16, -0.12]}>
         <B p={[0, 0.098, 0]} s={[0.4, 0.006, 0.4]} m={<meshStandardMaterial color="#9aa8b8" transparent opacity={0.6} roughness={0.9} />} shadow={false} />
       </Part>
-      <Part id="panel" en="Decoration panel & 4-way louvers" tl="Panel at 4-way louvers" dir={[0, 1, 0]} dist={0.7} at={[-0.3, 0.16, 0.38]}>
-        <RB p={[0, 0.1, 0]} s={[0.86, 0.05, 0.86]} radius={0.022} m={<meshPhysicalMaterial color={brand.body} roughness={0.25} clearcoat={0.8} clearcoatRoughness={0.12} />} />
+      <Part id="panel" en="Decoration panel & 4-way louvers" tl="Decoration panel at 4-way louvers" dir={[0, 1, 0]} dist={0.7} at={[-0.3, 0.16, 0.38]}>
+        {/* 950 × 950 × 45 decoration panel, overhanging the body all round */}
+        <RB p={[0, 0.105, 0]} s={[0.95, 0.045, 0.95]} radius={0.024} m={<meshPhysicalMaterial color={brand.body} roughness={0.25} clearcoat={0.8} clearcoatRoughness={0.12} />} />
+        {/* TCL badge on one corner of the panel */}
+        <RB p={[0.33, 0.129, 0.39]} s={[0.055, 0.004, 0.018]} radius={0.002} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.2} />} smooth={3} />
         {[0, 1, 2, 3].map((i) => (
           <group key={i} rotation={[0, (i * Math.PI) / 2, 0]}>
-            <B p={[0, 0.1265, 0.31]} s={[0.6, 0.004, 0.08]} m={<Matte color="#0f141c" />} shadow={false} />
+            <B p={[0, 0.1285, 0.345]} s={[0.64, 0.004, 0.085]} m={<Matte color="#0f141c" />} shadow={false} />
           </group>
         ))}
         <group ref={flaps} position={[0, 0.13, 0]}>
@@ -1206,7 +1266,7 @@ function CassetteModel({ brand, motionRef }: ModelProps) {
           <meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={1.2} />
         </mesh>
       </Part>
-      <Part id="grille" en="Centre intake grille" tl="Intake grille" dir={[0, 1, 0]} dist={0.9} at={[0, 0.17, 0]}>
+      <Part id="grille" en="Centre intake grille (fresh air)" tl="Centre intake grille (fresh air)" dir={[0, 1, 0]} dist={0.9} at={[0, 0.17, 0]}>
         <B p={[0, 0.128, 0]} s={[0.42, 0.008, 0.42]} m={<Plastic color={brand.trim} gloss={0.3} />} />
         <Fins count={16} size={[0.004, 0.006, 0.4]} gap={0.025} p={[0, 0.134, 0]} color="#94a3b8" metal={0} />
       </Part>
@@ -1233,15 +1293,26 @@ export const FIGURE_MODELS: Record<FigureKind, (p: ModelProps) => ReactNode> = {
 export { MODEL_PARTS, unitTally } from '../../data/modelParts';
 export type { ModelPart } from '../../data/modelParts';
 
-/** Overall size of each unit (width, height, depth) for framing the camera. */
+/** Overall size of each unit (width, height, depth) in metres.
+ *  These are TCL's published net dimensions, so the models are to scale
+ *  against each other and against the rooms they sit in:
+ *    wall      CoolPro FreshIN 3.0  920 × 313 × 208 mm
+ *    outdoor   matched condenser    777 × 498 × 290 mm
+ *    floor     Industrial+ 36CFV    549 × 1853 × 419 mm
+ *    window    QuietIN 2 HP         645 × 440 × 670 mm
+ *    cassette  Industrial+ panel    950 × 290 × 950 mm (840 body + 950 panel)
+ *    ducted    Industrial+ KNG2     1140 × 270 × 710 mm
+ *    vrf       Multi split FMA-45   990 × 910 × 340 mm
+ *    packaged  Floor ceiling CHI2   1275 × 235 × 675 mm
+ */
 export const UNIT_SIZE: Record<UnitKind, V3> = {
-  wall: [1.04, 0.34, 0.28],
-  floor: [0.56, 1.76, 0.36],
-  window: [0.66, 0.44, 0.72],
-  vrf: [1.0, 1.64, 0.8],
-  packaged: [1.64, 0.86, 1.12],
-  ducted: [1.14, 0.34, 0.74],
-  cassette: [0.9, 0.3, 0.9],
+  wall: [0.92, 0.313, 0.208],
+  floor: [0.549, 1.853, 0.419],
+  window: [0.645, 0.44, 0.67],
+  vrf: [0.99, 0.91, 0.34],
+  packaged: [1.275, 0.42, 0.675],
+  ducted: [1.14, 0.27, 0.71],
+  cassette: [0.95, 0.29, 0.95],
 };
 
 /** Scale so every kind fills roughly the same view. */
