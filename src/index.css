@@ -967,7 +967,16 @@ textarea:focus-visible {
   letter-spacing: 0.01em;
   box-shadow: 0 6px 16px rgba(2, 6, 23, 0.5);
   backdrop-filter: blur(4px);
-  transition: opacity 200ms ease;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+/* Shown only while the pointer is on that part, so an exploded model is not
+   buried under every name at once. */
+.am-label.is-on {
+  animation: am-label-in 140ms ease-out both;
+}
+@keyframes am-label-in {
+  from { opacity: 0; transform: translateY(3px) scale(0.96); }
+  to { opacity: 1; transform: none; }
 }
 
 .pg-price {

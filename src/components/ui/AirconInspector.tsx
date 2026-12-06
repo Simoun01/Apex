@@ -589,7 +589,11 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
             )}
 
             <div className="ai-stage-bar">
-              <span>{tr('Drag to turn · scroll to zoom', 'I-drag para iikot · scroll para mag-zoom')}</span>
+              <span>
+                {exploded
+                  ? tr('Drag to turn · hover a part to name it', 'I-drag para iikot · i-hover ang piyesa para sa pangalan', '拖动旋转 · 悬停部件显示名称')
+                  : tr('Drag to turn · scroll to zoom', 'I-drag para iikot · scroll para mag-zoom')}
+              </span>
               {!exploded && (
                 <button
                   type="button"
@@ -733,13 +737,13 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
             <p className="ai-bom-lead">
               {tr(
                 exploded
-                  ? 'Each part is labelled on the exploded model with its quantity and price. Tap a row to open how it works.'
+                  ? 'Hover any part on the exploded model to name it, with its quantity and price. Tap a row to open how it works.'
                   : 'Open the exploded view to see each part labelled on the model. Tap a row to open how it works.',
                 exploded
-                  ? 'May label ang bawat piyesa sa exploded model kasama ang dami at presyo. Pindutin ang linya para sa paliwanag.'
+                  ? 'I-hover ang piyesa sa exploded model para makita ang pangalan, dami at presyo. Pindutin ang linya para sa paliwanag.'
                   : 'Buksan ang exploded view para makita ang label ng bawat piyesa. Pindutin ang linya para sa paliwanag.',
                 exploded
-                  ? '爆炸图上每个部件都标注了数量和价格。点击任一行查看工作原理。'
+                  ? '将鼠标移到爆炸图的任一部件上即可显示名称、数量与价格。点击任一行查看工作原理。'
                   : '打开爆炸视图即可看到每个部件的标注。点击任一行查看工作原理。',
               )}
             </p>

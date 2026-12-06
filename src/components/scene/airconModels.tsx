@@ -188,12 +188,6 @@ export function Part({
   useFrame(() => {
     const a = ctx ? ease(ctx.ref.current.amount) * ctx.spread : 0;
     if (ref.current) ref.current.position.set(n.x * dist * a, n.y * dist * a, n.z * dist * a);
-    if (label.current) {
-      const raw = ctx ? ease(ctx.ref.current.amount) : 0;
-      const o = Math.max(0, Math.min(1, (raw - 0.6) / 0.35));
-      label.current.style.opacity = String(o);
-      label.current.style.visibility = o > 0.01 ? 'visible' : 'hidden';
-    }
   });
 
   // X-ray: ghost the casing
@@ -237,6 +231,14 @@ export function Part({
   const lit = !selected && Boolean(ix.highlighted?.includes(id));
   const glowColor = selected ? '#f97316' : lit ? '#22d3ee' : hover ? '#e2e8f0' : null;
   const pickable = Boolean(ix.onPick) && !ix.isolate;
+  /* Labels used to appear on every part at once in the exploded view, which
+     buried the model under overlapping tags. Now a part names itself only
+     while the pointer is on it (or while it is the selected part), so the
+     exploded model stays readable and the visitor asks for one name at a
+     time. Hover tracking therefore runs whenever labels are on, even if the
+     model is not click-to-explain. */
+  const hoverable = pickable || Boolean(ctx?.labels && !ix.isolate);
+  const showLabel = Boolean(ctx?.labels) && (hover || selected);
 
   return (
     <group
@@ -254,30 +256,30 @@ export function Part({
           : undefined
       }
       onPointerOver={
-        pickable
+        hoverable
           ? (e) => {
               e.stopPropagation();
               setHover(true);
-              document.body.style.cursor = 'pointer';
+              if (pickable) document.body.style.cursor = 'pointer';
             }
           : undefined
       }
       onPointerOut={
-        pickable
+        hoverable
           ? () => {
               setHover(false);
-              document.body.style.cursor = 'auto';
+              if (pickable) document.body.style.cursor = 'auto';
             }
           : undefined
       }
     >
       {children}
       {host && glowColor && <PartGlow host={host} color={glowColor} pulse={selected || lit} />}
-      {ctx?.labels && (
-        <Html position={at} center zIndexRange={[25, 0]} style={{ pointerEvents: 'none' }}>
-          <div ref={label} className="am-label" style={{ opacity: 0, visibility: 'hidden' }}>
+      {showLabel && (
+        <Html position={at} center zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
+          <div ref={label} className="am-label is-on">
             <span className="am-label-n">{tr(en, tl ?? en)}</span>
-            {ctx.prices && price && (
+            {ctx?.prices && price && (
               <span className="am-label-p">
                 <em>×{price.qty}</em>
                 {priceRange(price)}

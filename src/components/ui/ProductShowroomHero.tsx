@@ -485,9 +485,9 @@ export function ProductShowroomHero() {
               {exploded && (
                 <p className="ph-canvas-hint">
                   {tr(
-                    'Drag to turn · each part is labelled with quantity and indicative price',
-                    'I-drag para iikot · may label ang bawat piyesa, may dami at tinatayang presyo',
-                    '拖动旋转 · 每个部件都标有数量与参考价格',
+                    'Drag to turn · hover a part to name it, with its quantity and indicative price',
+                    'I-drag para iikot · i-hover ang piyesa para makita ang pangalan, dami at tinatayang presyo',
+                    '拖动旋转 · 将鼠标移到部件上即可显示名称、数量与参考价格',
                   )}
                 </p>
               )}
