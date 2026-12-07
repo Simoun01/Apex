@@ -816,7 +816,7 @@ export function CommercialBuilding({ xray, quality }: { xray: boolean; quality: 
         <Box key={z} p={[0, 5.33, z]} s={[2.4, 0.08, 0.1]} material={std.steel} />
       ))}
       {[-0.55, 0.55].map((x) => (
-        <group key={x} position={[x, 5.37 + 0.68, 0]} scale={0.85}>
+        <group key={x} position={[x, 5.37 + 0.41, 0]} scale={0.85}>
           <Vrf brand={brand} motionRef={MOTION} />
         </group>
       ))}

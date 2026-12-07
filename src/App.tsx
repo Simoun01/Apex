@@ -27,6 +27,7 @@ import { DesktopHud } from './components/ui/DesktopHud';
 import { HomeHeroOverlay } from './components/ui/HomeHeroOverlay';
 import { HomeHeroSlider } from './components/ui/HomeHeroSlider';
 import { OurProductsSection } from './components/ui/OurProductsSection';
+import { RoomSizeGuide } from './components/ui/RoomSizeGuide';
 import { HomeMarketingSections } from './components/ui/HomeMarketingSections';
 import { MobileSheet } from './components/ui/MobileSheet';
 import { Non3DFallback } from './components/ui/Non3DFallback';
@@ -214,6 +215,7 @@ export default function App() {
           <>
             <HomeHeroSlider />
             <OurProductsSection />
+            <RoomSizeGuide />
             <ProductShowroomHero />
           </>
         )}

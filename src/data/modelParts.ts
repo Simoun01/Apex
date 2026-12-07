@@ -26,97 +26,118 @@ export interface ModelPart {
 const p = (id: string, en: string, tl = en): ModelPart => ({ id, en, tl });
 
 export const MODEL_PARTS: Record<string, ModelPart[]> = {
-  /* Wall-mounted split — CoolPro FreshIN 3.0 / VoxIN / BreezeIN+ / BreezeIN /
-     Obsidian+. Component names follow the feature bullets on those pages. */
+  /* Wall-mounted split — names follow TCL's wall-split explosion (Service
+     Manual p.16, FMA-09CHSD/DVI); each sub-assembly groups the TCL rows it
+     holds (see src/data/tclServiceParts.ts for the numbered rows). */
   wall: [
-    p('panel', 'Front panel & Gentle Wind air deflector', 'Front panel at Gentle Wind air deflector'),
-    p('filter', 'QuadruPuri filter set', 'QuadruPuri filter set'),
-    p('louver', '4-way airflow louver', '4-way airflow louver'),
-    p('coil', 'Golden titanium fin evaporator coil', 'Golden titanium fin evaporator coil'),
-    p('crossflow', 'Cross-flow fan', 'Cross-flow fan'),
-    p('motor', 'Stepless DC inverter fan motor', 'Stepless DC inverter fan motor'),
-    p('pcb', 'High-stability DC PCB (double-sided conformal coating)', 'High-stability DC PCB'),
-    p('drain', 'Condensate drain pan & hose', 'Drain pan at hose'),
-    p('chassis', 'Rear chassis & mounting plate', 'Likod na chassis at mounting plate'),
+    p('panel', 'Front panel & face frame', 'Front panel at face frame'),
+    p('filter', 'Air filter', 'Air filter'),
+    p('louver', 'Vane, vertical vane assembly & vane motor', 'Vane, vertical vane at vane motor'),
+    p('coil', 'Evaporator', 'Evaporator'),
+    p('crossflow', 'Cross fan & bearing mount', 'Cross fan at bearing mount'),
+    p('motor', 'Indoor motor & motor cover', 'Indoor motor at motor cover'),
+    p('pcb', 'Electrical box, main PCB & display PCB', 'Electrical box, main PCB at display PCB'),
+    p('drain', 'Drain pan (moulded into the base)', 'Drain pan (kasama ng base)'),
+    p('chassis', 'Base & installation plate', 'Base at installation plate'),
   ],
-  /* The matched TCL outdoor unit (e.g. the 777 × 290 × 498 condenser that
-     pairs with a 1–1.5 HP FreshIN / VoxIN indoor unit). */
+  /* Split-type outdoor unit — built from TCL's outdoor explosion (Service
+     Manual pp.24–26), numbered 1–24 in that drawing. */
   outdoor: [
-    p('casing', 'Outdoor cabinet', 'Outdoor cabinet'),
-    p('fan', 'Advanced 3D propeller fan & guard', 'Advanced 3D propeller fan'),
-    p('coil', 'Condenser coil with corrosion-proof copper U bends', 'Condenser coil, corrosion-proof copper U bends'),
-    p('compressor', 'Twin rotary DC inverter compressor', 'Twin rotary DC inverter compressor'),
-    p('ports', 'R32 service valves', 'R32 service valves'),
+    p('guard', 'Fan guard', 'Fan guard'),
+    p('panel', 'Front plate', 'Front plate'),
+    p('fan', 'Propeller fan', 'Propeller fan'),
+    p('motor', 'Outdoor motor & motor supporter', 'Outdoor motor at supporter'),
+    p('top', 'Top cover', 'Top cover'),
+    p('controls', 'Electrical box & outdoor PCB assembly', 'Electrical box at outdoor PCB'),
+    p('eev', 'Electronic expansion valve assembly', 'Electronic expansion valve'),
+    p('valve4', '4-way valve assembly', '4-way valve assembly'),
+    p('ports', 'Two-way & three-way valves', 'Two-way at three-way valves'),
+    p('side', 'Right plate', 'Right plate'),
+    p('compressor', 'Compressor', 'Compressor'),
+    p('partition', 'Partition plate', 'Partition plate'),
+    p('coil', 'Condenser', 'Condenser'),
+    p('grille', 'Grille & left grille supporter', 'Grille at left grille supporter'),
+    p('base', 'Base', 'Base'),
   ],
-  /* Floor standing — CoolPro Industrial+ TAC-28CFV/V7 … TAC-60CFV/AG. */
+  /* Floor standing — CoolPro Industrial+ TAC-28CFV/V7 … TAC-60CFV/AG. No TCL
+     explosion was supplied for this series; names use TCL's service-manual
+     vocabulary. */
   floor: [
     p('panel', 'Front panel & display', 'Front panel at display'),
-    p('louver', 'Swing vanes', 'Swing vanes'),
-    p('filter', 'Lower intake filter', 'Filter sa ibaba'),
-    p('coil', 'Golden titanium fin evaporator coil', 'Golden titanium fin evaporator coil'),
-    p('blower', 'Stepless DC inverter blower', 'Stepless DC inverter blower'),
-    p('pcb', 'Full DC inverter control board', 'Full DC inverter control board'),
+    p('louver', 'Vanes & swing motor', 'Vanes at swing motor'),
+    p('filter', 'Air filter', 'Air filter'),
+    p('coil', 'Evaporator', 'Evaporator'),
+    p('blower', 'Indoor fan & indoor motor', 'Indoor fan at indoor motor'),
+    p('pcb', 'Electrical box & main PCB', 'Electrical box at main PCB'),
     p('casing', 'Cabinet & base', 'Cabinet at base'),
   ],
-  /* Window type — CoolPro QuietIN / PowerIN, one chassis, indoor + outdoor
-     halves in a single sleeve. */
+  /* Window type — CoolPro QuietIN / PowerIN, one chassis. No TCL explosion
+     was supplied; names use TCL's service-manual vocabulary. */
   window: [
-    p('panel', 'Front grille & control panel', 'Front grille at control panel'),
-    p('filter', 'Washable filter (cleaning reminder)', 'Washable filter (may reminder)'),
-    p('coil', 'Golden titanium fin evaporator coil', 'Golden titanium fin evaporator coil'),
-    p('blower', 'Indoor blower wheel', 'Blower wheel'),
-    p('motor', 'Dual-shaft DC fan motor', 'Dual-shaft DC motor'),
-    p('fan', 'Condenser fan', 'Condenser fan'),
-    p('condenser', 'Golden titanium fin condenser coil', 'Golden titanium fin condenser coil'),
-    p('compressor', 'Rotary DC inverter compressor', 'Rotary DC inverter compressor'),
-    p('pcb', 'High-stability DC PCB', 'High-stability DC PCB'),
-    p('casing', 'Outer cabinet (sleeve)', 'Cabinet (sleeve)'),
-    p('base', 'Base pan', 'Base pan'),
+    p('panel', 'Front panel', 'Front panel'),
+    p('filter', 'Air filter', 'Air filter'),
+    p('coil', 'Evaporator', 'Evaporator'),
+    p('blower', 'Indoor fan', 'Indoor fan'),
+    p('motor', 'Fan motor (dual shaft)', 'Fan motor (dual shaft)'),
+    p('fan', 'Propeller fan', 'Propeller fan'),
+    p('condenser', 'Condenser', 'Condenser'),
+    p('compressor', 'Compressor', 'Compressor'),
+    p('pcb', 'Electrical box & main PCB', 'Electrical box at main PCB'),
+    p('casing', 'Cabinet', 'Cabinet'),
+    p('base', 'Base', 'Base'),
   ],
-  /* Cassette — CoolPro Industrial+ 18TCHC/MEI2 … 60TCC/MEI2, 950 × 950 × 45
-     decoration panel over an 840 × 840 body. */
+  /* Cassette — names follow TCL's cassette explosion (Service Manual p.18,
+     FMA-09CRD/DVI(Q4)). The intake grille and filter sit in TCL's #9 panel. */
   cassette: [
-    p('grille', 'Centre intake grille (fresh-air friendly IDU)', 'Centre intake grille'),
-    p('panel', 'Decoration panel & 4-way louvers', 'Decoration panel at 4-way louvers'),
-    p('filter', 'Washable filter', 'Filter'),
-    p('fan', 'Turbo fan on stepless DC inverter motor', 'Turbo fan, stepless DC inverter motor'),
-    p('coil', 'Square evaporator coil', 'Square evaporator coil'),
-    p('casing', 'Body, drain pan & built-in drain pump', 'Body, drain pan at built-in drain pump'),
+    p('grille', 'Intake grille (part of the panel)', 'Intake grille (bahagi ng panel)'),
+    p('panel', 'Panel, vanes, display PCB & swing motor', 'Panel, vanes, display PCB at swing motor'),
+    p('filter', 'Air filter (behind the grille)', 'Air filter (likod ng grille)'),
+    p('fan', 'Indoor fan & indoor motor', 'Indoor fan at indoor motor'),
+    p('coil', 'Evaporator & base of evaporator', 'Evaporator at base of evaporator'),
+    p('casing', 'Chassis, drain pan, pump & main PCB', 'Chassis, drain pan, pump at main PCB'),
   ],
-  /* Ducted — CoolPro Industrial+ 18TCHC/KNG2 … 42TCHC/KNG2, external static
-     pressure adjustable to 120 Pa. */
+  /* Ducted — names follow TCL's duct explosion (Service Manual pp.21–23,
+     FMA-09/12/18D5RD/DVI). */
   ducted: [
-    p('top', 'Top access cover', 'Top access cover'),
-    p('filter', 'Return-air filter', 'Return-air filter'),
-    p('coil', 'Evaporator coil', 'Evaporator coil'),
-    p('blower', 'Twin centrifugal blowers (stepless DC inverter)', 'Twin centrifugal blowers'),
-    p('controls', 'Control box & static pressure setting', 'Control box at static pressure setting'),
-    p('ports', 'Supply-air flange', 'Supply-air flange'),
-    p('casing', 'Galvanised casing & built-in drain pump', 'Galvanised casing at built-in drain pump'),
+    p('top', 'Top cover', 'Top cover'),
+    p('filter', 'Air inlet plate', 'Air inlet plate'),
+    p('coil', 'Evaporator subassembly', 'Evaporator subassembly'),
+    p('blower', 'Indoor fans, foam shells & fan motor', 'Indoor fans, foam shells at fan motor'),
+    p('controls', 'Electronic box', 'Electronic box'),
+    p('ports', 'Supply-air outlet', 'Supply-air outlet'),
+    p('casing', 'Base plate, side plates & drain tray', 'Base plate, side plates at drain tray'),
   ],
-  /* Multi split outdoor — CoolPro Industrial+ FMA-14I2HD/DVO … FMA-45I5HD/DVO,
-     one module serving 2 to 5 indoor units. */
+  /* Multi split outdoor — CoolPro Industrial+ FMA-14I2HD/DVO … FMA-45I5HD/DVO.
+     Same TCL outdoor explosion as the split outdoor unit, with one valve
+     pair per indoor unit it serves. */
   vrf: [
-    p('top', 'Top cover & fan guard', 'Top cover at fan guard'),
-    p('fan', 'Advanced 3D propeller fan', 'Advanced 3D propeller fan'),
-    p('panel', 'Front service panel', 'Front service panel'),
-    p('coil', 'Condenser coil', 'Condenser coil'),
-    p('compressor', 'Twin rotary DC inverter compressor', 'Twin rotary DC inverter compressor'),
-    p('controls', 'Inverter PCB & refrigerant leakage alarm', 'Inverter PCB at refrigerant leakage alarm'),
-    p('ports', 'Branch service valves (1 to 5 IDU)', 'Branch service valves (1 hanggang 5 IDU)'),
-    p('frame', 'Base frame & rear panel', 'Base frame at likod na panel'),
+    p('guard', 'Fan guard', 'Fan guard'),
+    p('panel', 'Front plate', 'Front plate'),
+    p('fan', 'Propeller fan', 'Propeller fan'),
+    p('motor', 'Outdoor motor & motor supporter', 'Outdoor motor at supporter'),
+    p('top', 'Top cover', 'Top cover'),
+    p('controls', 'Electrical box & outdoor PCB assembly', 'Electrical box at outdoor PCB'),
+    p('eev', 'Electronic expansion valve assembly', 'Electronic expansion valve'),
+    p('valve4', '4-way valve assembly', '4-way valve assembly'),
+    p('ports', 'Two-way & three-way valves (one pair per indoor unit)', 'Two-way at three-way valves (isang pares bawat indoor)'),
+    p('side', 'Right plate', 'Right plate'),
+    p('compressor', 'Compressor', 'Compressor'),
+    p('partition', 'Partition plate', 'Partition plate'),
+    p('coil', 'Condenser', 'Condenser'),
+    p('grille', 'Grille & left grille supporter', 'Grille at left grille supporter'),
+    p('base', 'Base', 'Base'),
   ],
-  /* Floor ceiling — CoolPro Industrial+ 18TCHC/CHI2 … 60TCC/CHI2. The 3D model
-     for this kind is the packaged-style body. */
+  /* Floor ceiling — CoolPro Industrial+ 18TCHC/CHI2 … 60TCC/CHI2. No TCL
+     explosion was supplied; names use TCL's service-manual vocabulary. */
   packaged: [
     p('top', 'Top cover', 'Top cover'),
-    p('panel', 'Front panel & discharge grille', 'Front panel at discharge grille'),
-    p('louver', 'Full-length discharge louver', 'Full-length discharge louver'),
-    p('filter', 'Return-air filter', 'Return-air filter'),
-    p('coil', 'Golden titanium fin evaporator coil', 'Golden titanium fin evaporator coil'),
-    p('blower', 'Supply-air blower (stepless DC inverter)', 'Supply-air blower'),
-    p('controls', 'Control box & display', 'Control box at display'),
-    p('casing', 'Cabinet, dual drainage & built-in drain pump', 'Cabinet, dual drainage at drain pump'),
+    p('panel', 'Front panel & outlet grille', 'Front panel at outlet grille'),
+    p('louver', 'Vane & swing motor', 'Vane at swing motor'),
+    p('filter', 'Air filter', 'Air filter'),
+    p('coil', 'Evaporator', 'Evaporator'),
+    p('blower', 'Indoor fans & indoor motor', 'Indoor fans at indoor motor'),
+    p('controls', 'Electrical box & display', 'Electrical box at display'),
+    p('casing', 'Cabinet, drain pan & pump', 'Cabinet, drain pan at pump'),
   ],
 };
 

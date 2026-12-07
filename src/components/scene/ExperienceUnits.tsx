@@ -262,8 +262,9 @@ export function CommercialUnits() {
         <Unit kind="packaged" brandId="tcl" position={[2.85, 2.67 + 0.3, -1.25]} scale={0.7} />
       ) : (
         <>
-          <Unit kind="vrf" brandId="tcl" position={[2.5, 2.67 + 0.5, -1.25]} scale={0.62} />
-          <Unit kind="vrf" brandId="tcl" position={[3.18, 2.67 + 0.5, -1.25]} scale={0.62} />
+          {/* FMA multi-split cabinets: feet 0.479 m below centre, × 0.62 scale */}
+          <Unit kind="vrf" brandId="tcl" position={[2.5, 2.67 + 0.3, -1.25]} scale={0.62} />
+          <Unit kind="vrf" brandId="tcl" position={[3.18, 2.67 + 0.3, -1.25]} scale={0.62} />
         </>
       )}
       {chiller && (

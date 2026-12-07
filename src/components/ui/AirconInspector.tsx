@@ -13,10 +13,12 @@ import { partPrice, peso, priceLineTotal, priceRange } from '../../data/partPric
 import { btuOf, hpFromVariant, modelForHp, seriesFor } from '../../data/tclCatalog';
 import { MODEL_PARTS, NEEDS_SEPARATE_OUTDOOR, SPLIT_KINDS } from '../../data/modelParts';
 import { useHVACStore } from '../../store/useHVACStore';
-import { ExplodeProvider, InteractionCtx, MODELS, StudioEnvironment } from '../scene/airconModels';
+import { ExplodeProvider, InteractionCtx, MODELS, OutdoorCondenser, StudioEnvironment } from '../scene/airconModels';
+import { TCL_DOCS, tclTable, tclTableForModel, tclTablesFor } from '../../data/tclServiceParts';
+import type { TclFigure, TclPartTable } from '../../data/tclServiceParts';
 import { usePartGuide } from '../../store/usePartGuide';
 import type { ExplodeRef, Motion, MotionRef, V3 } from '../scene/airconModels';
-import { tr } from '../../i18n/tr';
+import { isZh, tr } from '../../i18n/tr';
 
 /* ============================================================================
    3D aircon inspector.
@@ -35,6 +37,16 @@ export interface InspectTarget {
   brandId?: BrandId;
   /** Open straight into the exploded view */
   exploded?: boolean;
+  /** Open on this TCL series and exact model (e.g. from the room-size guide) */
+  seriesId?: string;
+  model?: string;
+}
+
+/** "990 × 910 × 340" → [0.99, 0.91, 0.34] metres */
+function mmToM(sizeMm?: string): V3 | null {
+  if (!sizeMm) return null;
+  const n = sizeMm.split(/[×x]/).map((v) => parseFloat(v) / 1000);
+  return n.length === 3 && n.every((v) => v > 0) ? [n[0], n[1], n[2]] : null;
 }
 
 /* ============================================================================
@@ -80,14 +92,16 @@ const ANCHORS: Record<UnitKind, Partial<Record<PartId | 'body', Anchor>>> = {
     coil: { p: [0, 0, 0.26], s: [0.6, 0.38, 0.06] },
     crossflow: { p: [-0.07, 0.04, 0.26], s: [0.3, 0.3, 0.1] },
   },
+  /* FMA multi-split cabinet, 990 × 910 × 340 mm: fan chamber on the left,
+     compressor bay on the right (TCL outdoor explosion, Service Manual p.26). */
   vrf: {
-    body: { p: [0, 0, 0], s: [1.0, 1.64, 0.8] },
-    fan: { p: [0, 0.83, 0], s: [0.78, 0.06, 0.66] },
-    coil: { p: [0, 0.05, 0.4], s: [0.9, 1.3, 0.04] },
-    compressor: { p: [-0.18, -0.5, 0.05], s: [0.3, 0.42, 0.3] },
-    ports: { p: [0.36, -0.68, 0.41], s: [0.18, 0.12, 0.05] },
-    controls: { p: [-0.32, -0.66, 0.41], s: [0.22, 0.12, 0.04] },
-    panel: { p: [0, -0.5, 0.41], s: [0.96, 0.5, 0.04] },
+    body: { p: [0, 0, 0], s: [0.99, 0.91, 0.34] },
+    fan: { p: [-0.178, 0, 0.17], s: [0.56, 0.56, 0.06] },
+    coil: { p: [-0.03, 0, -0.14], s: [0.95, 0.84, 0.04] },
+    compressor: { p: [0.33, -0.2, -0.02], s: [0.2, 0.34, 0.18] },
+    ports: { p: [0.51, -0.32, -0.06], s: [0.05, 0.22, 0.12] },
+    controls: { p: [0.317, 0.39, 0.01], s: [0.33, 0.07, 0.25] },
+    panel: { p: [-0.178, 0, 0.17], s: [0.63, 0.91, 0.02] },
   },
   packaged: {
     body: { p: [0, 0, 0], s: [1.275, 0.235, 0.675] },
@@ -164,9 +178,9 @@ const FLOW: Record<UnitKind, Stream[]> = {
     { from: [0, 0, -0.37], spread: [0.3, 0.25, 0.01], dir: [0, 0.1, -1], role: 'reject', tag: true },
   ],
   vrf: [
-    { from: [0.62, 0.05, 0], spread: [0.02, 0.7, 0.4], dir: [-1, 0, 0], role: 'intake', tag: true },
-    { from: [-0.62, 0.05, 0], spread: [0.02, 0.7, 0.4], dir: [1, 0, 0], role: 'intake' },
-    { from: [0, 0.84, 0], spread: [0.5, 0.01, 0.5], dir: [0, 1, 0], role: 'reject', tag: true },
+    { from: [0, 0.05, -0.36], spread: [0.8, 0.7, 0.02], dir: [0, 0, 1], role: 'intake', tag: true },
+    { from: [-0.62, 0.05, 0], spread: [0.02, 0.7, 0.24], dir: [1, 0, 0], role: 'intake' },
+    { from: [-0.178, 0, 0.22], spread: [0.4, 0.4, 0.01], dir: [0, 0, 1], role: 'reject', tag: true },
   ],
   packaged: [
     { from: [0.95, -0.1, 0.3], spread: [0.02, 0.3, 0.5], dir: [-1, 0, 0], role: 'intake', tag: true },
@@ -299,24 +313,51 @@ function fitScale(kind: UnitKind) {
   return (kind === 'wall' || kind === 'floor' ? 1.45 : 1.2) / (Math.max(b[0] * extra, b[1], b[2]) || 1);
 }
 
-function Stage({ kind, brand, motionRef, explodeRef, exploded, en, parts, picked, onPick, labelOf, pinRoot, variant, showFlow, styleId, sizeMm }: { pinRoot: RefObject<HTMLDivElement | null>; kind: UnitKind; brand: Brand; motionRef: MotionRef; explodeRef: ExplodeRef; exploded: boolean; en: boolean; parts: PartId[]; picked: number | null; onPick: (i: number) => void; labelOf: (i: number) => string; variant: string; showFlow: boolean; styleId?: string; sizeMm?: string }) {
-  const Model = MODELS[kind];
-  const s = fitScale(kind) * (exploded ? 0.72 : 1);
-  const lift = kind === 'wall' ? 0.25 : 0;
+/** Scale for the split outdoor unit when it is the figure on stage (777 mm wide). */
+const OUTDOOR_FIT = 1.2 / 0.777;
+
+function Stage({ kind, figure, brand, motionRef, explodeRef, exploded, en, parts, picked, onPick, labelOf, pinRoot, variant, showFlow, styleId, sizeMm, branches, selectedPart, onPartPick, tcl }: { pinRoot: RefObject<HTMLDivElement | null>; kind: UnitKind; figure: TclFigure; brand: Brand; motionRef: MotionRef; explodeRef: ExplodeRef; exploded: boolean; en: boolean; parts: PartId[]; picked: number | null; onPick: (i: number) => void; labelOf: (i: number) => string; variant: string; showFlow: boolean; styleId?: string; sizeMm?: string; branches?: number; selectedPart: string | null; onPartPick: (partId: string) => void; tcl?: TclPartTable }) {
+  /* A split system is two machines. In the exploded view the visitor can
+     switch the stage to the outdoor unit and take it apart on its own. */
+  const outdoorFigure = figure === 'outdoor' && SPLIT_KINDS.includes(kind);
+  const figureKind = outdoorFigure ? 'outdoor' : kind;
+  const Model = outdoorFigure ? OutdoorCondenser : MODELS[kind];
+  // Outdoor cabinets come apart in every direction, so they zoom out further.
+  const explodedZoom = outdoorFigure || kind === 'vrf' ? 0.6 : 0.72;
+  const s = (outdoorFigure ? OUTDOOR_FIT : fitScale(kind)) * (exploded ? explodedZoom : 1);
+  const lift = kind === 'wall' && !outdoorFigure ? 0.25 : 0;
+  const assembledIndoor = !exploded && !outdoorFigure;
+  /* The FMA cabinet is drawn at its selected model's size; scale the pin
+     anchors (written for the 990 × 910 × 340 cabinet) to match. */
+  const vrfSize = kind === 'vrf' ? mmToM(sizeMm) : null;
+  const k3: V3 = vrfSize ? [vrfSize[0] / 0.99, vrfSize[1] / 0.91, vrfSize[2] / 0.34] : [1, 1, 1];
+  const anchorAt = (part: PartId): Anchor => {
+    const a = anchorOf(kind, part);
+    return { p: [a.p[0] * k3[0], a.p[1] * k3[1], a.p[2] * k3[2]], s: [a.s[0] * k3[0], a.s[1] * k3[1], a.s[2] * k3[2]] };
+  };
+  const bodyFront = (ANCHORS[kind].body!.p[2] + ANCHORS[kind].body!.s[2] / 2) * k3[2];
   return (
-    <group scale={s} position={[exploded ? 0 : kind === 'wall' ? -0.5 : kind === 'floor' ? -0.35 : 0, exploded ? 0 : lift, 0]}>
-      <InteractionCtx.Provider value={{ onPick: (partId) => usePartGuide.getState().show({ kind, brandId: brand.id, partId, variant }) }}>
-        <ExplodeProvider explodeRef={explodeRef} labels={exploded} en={en} spread={1.5} kind={kind} variant={variant} prices>
-          <Model brand={brand} motionRef={motionRef} companion={!exploded} styleId={styleId} sizeMm={sizeMm} />
+    <group scale={s} position={[assembledIndoor ? (kind === 'wall' ? -0.5 : kind === 'floor' ? -0.35 : 0) : 0, assembledIndoor ? lift : 0, 0]}>
+      <InteractionCtx.Provider
+        value={{
+          selected: selectedPart,
+          onPick: (partId) => {
+            onPartPick(partId);
+            usePartGuide.getState().show({ kind: figureKind, brandId: brand.id, partId, variant });
+          },
+        }}
+      >
+        <ExplodeProvider explodeRef={explodeRef} labels={exploded} en={en} spread={1.5} kind={figureKind} variant={variant} prices tcl={tcl}>
+          <Model brand={brand} motionRef={motionRef} companion={!exploded && !outdoorFigure} styleId={styleId} sizeMm={sizeMm} branches={branches} />
         </ExplodeProvider>
       </InteractionCtx.Provider>
-      {!exploded && showFlow && <Airflow kind={kind} motionRef={motionRef} />}
-      {!exploded && showFlow && <AirTags kind={kind} pinRoot={pinRoot} />}
-      {!exploded && picked !== null && <Highlight a={anchorOf(kind, parts[picked])} color={brand.accent} />}
-      {!exploded && parts.map((part, i) => {
-        const a = anchorOf(kind, part);
+      {assembledIndoor && showFlow && <Airflow kind={kind} motionRef={motionRef} />}
+      {assembledIndoor && showFlow && <AirTags kind={kind} pinRoot={pinRoot} />}
+      {assembledIndoor && picked !== null && <Highlight a={anchorAt(parts[picked])} color={brand.accent} />}
+      {assembledIndoor && parts.map((part, i) => {
+        const a = anchorAt(part);
         return (
-          <Html key={`${part}${i}`} position={[a.p[0], a.p[1] + Math.min(a.s[1] / 2, 0.06), Math.max(a.p[2] + a.s[2] / 2, ANCHORS[kind].body!.p[2] + ANCHORS[kind].body!.s[2] / 2) + 0.03]} center zIndexRange={[30, 0]} portal={pinRoot as RefObject<HTMLElement>}>
+          <Html key={`${part}${i}`} position={[a.p[0], a.p[1] + Math.min(a.s[1] / 2, 0.06), Math.max(a.p[2] + a.s[2] / 2, bodyFront) + 0.03]} center zIndexRange={[30, 0]} portal={pinRoot as RefObject<HTMLElement>}>
             <button
               type="button"
               className={`ai-pin${picked === i ? ' is-on' : ''}`}
@@ -355,10 +396,16 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
      spec sheet below then shows that model's published figures rather than a
      generic estimate. */
   const allSeries = seriesFor(kind);
-  const [seriesId, setSeriesId] = useState(allSeries[0]?.id ?? '');
+  const [seriesId, setSeriesId] = useState(
+    target.seriesId && allSeries.some((x) => x.id === target.seriesId) ? target.seriesId : (allSeries[0]?.id ?? ''),
+  );
   const series = allSeries.find((x) => x.id === seriesId) ?? allSeries[0];
   const [modelName, setModelName] = useState(
-    series ? modelForHp(series, hpFromVariant(target.variant)).model : '',
+    target.model && series?.models.some((m) => m.model === target.model)
+      ? target.model
+      : series
+        ? modelForHp(series, hpFromVariant(target.variant)).model
+        : '',
   );
   const model = series?.models.find((m) => m.model === modelName) ?? (series ? modelForHp(series, hpFromVariant(target.variant)) : undefined);
   const spec = specFor(kind, brand, target.variant, item?.inverter ?? kind !== 'window');
@@ -388,10 +435,42 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
   const noiseNow = Math.round(spec.noiseLow + (spec.noiseHigh - spec.noiseLow) * frac);
 
   useEffect(() => setPicked(0), [brandId, seriesId]);
+  // A new series picks its model nearest the requested capacity — but not on
+  // first render, which may have been handed an exact model to open on.
+  const firstSeries = useRef(true);
   useEffect(() => {
+    if (firstSeries.current) {
+      firstSeries.current = false;
+      return;
+    }
     if (series) setModelName(modelForHp(series, hpFromVariant(target.variant)).model);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seriesId]);
+
+  /* ── TCL exploded view ─────────────────────────────────────────────────
+     A split system is two machines; the visitor can put either on the stage.
+     The parts list beside it is TCL's own explosion table: the one printed
+     for this exact model when the manuals have it, otherwise the nearest TCL
+     table of the same construction, clearly labelled as a reference. */
+  const isSplit = SPLIT_KINDS.includes(kind);
+  const [figure, setFigure] = useState<TclFigure>('indoor');
+  const figureKind: UnitKind | 'outdoor' = figure === 'outdoor' && isSplit ? 'outdoor' : kind;
+  const unitHp = model?.hp ?? hpFromVariant(target.variant);
+  const tclChoices = tclTablesFor(figureKind);
+  const tclAuto = tclTableForModel(figureKind, figureKind === 'outdoor' ? model?.outdoorModel : model?.model, unitHp);
+  const [tclPick, setTclPick] = useState<string | null>(null);
+  useEffect(() => setTclPick(null), [modelName, figure]);
+  const tcl: TclPartTable | undefined = (tclPick ? tclTable(tclPick) : undefined) ?? tclAuto?.table;
+  const tclExact = Boolean(tcl && tclAuto?.exact && tclAuto.table.id === tcl.id);
+  const [selectedPart, setSelectedPart] = useState<string | null>(null);
+  useEffect(() => setSelectedPart(null), [figure, kind]);
+  /** Multi split: indoor units served, from the "1 to N" on TCL's table */
+  const branches = kind === 'vrf' ? Number(model?.label?.match(/1 to (\d)/)?.[1] ?? 4) : undefined;
+  const showOnStage = (fig: TclFigure, partId: string | null) => {
+    if (isSplit) setFigure(fig);
+    setExploded(true);
+    setSelectedPart(partId);
+  };
   useEffect(() => {
     closeBtn.current?.focus();
     const prev = document.body.style.overflow;
@@ -559,7 +638,12 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
                   variant={target.variant}
                   showFlow={showFlow}
                   styleId={series?.id}
-                  sizeMm={model?.indoorMm}
+                  sizeMm={kind === 'vrf' ? model?.outdoorMm : model?.indoorMm}
+                  branches={branches}
+                  figure={figure}
+                  selectedPart={selectedPart}
+                  onPartPick={setSelectedPart}
+                  tcl={tcl}
                 />
               </group>
               <SpeedEaser motionRef={motionRef} />
@@ -604,6 +688,25 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
                   <Wind className="w-4 h-4" aria-hidden="true" />
                   {tr('Air path', 'Daloy ng hangin', '气流路径')}
                 </button>
+              )}
+              {isSplit && (
+                <div className="ai-fig" role="radiogroup" aria-label={tr('Unit on stage', 'Unit na ipinapakita', '展示的机组')}>
+                  {(['indoor', 'outdoor'] as TclFigure[]).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      role="radio"
+                      aria-checked={figure === f}
+                      className={`ai-fig-btn${figure === f ? ' is-on' : ''}`}
+                      onClick={() => {
+                        setFigure(f);
+                        setSelectedPart(null);
+                      }}
+                    >
+                      {f === 'indoor' ? tr('Indoor', 'Indoor', '室内机') : tr('Outdoor', 'Outdoor', '室外机')}
+                    </button>
+                  ))}
+                </div>
               )}
               <button
                 type="button"
@@ -708,6 +811,119 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
               </div>
             </div>
 
+            {/* ── TCL exploded view: TCL's own numbered parts list ── */}
+            <section className="ai-tcl" aria-labelledby="ai-tcl-h">
+              <h3 id="ai-tcl-h" className="ai-h3">
+                <Boxes className="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" aria-hidden="true" />
+                {tr('TCL exploded view · parts list', 'TCL exploded view · listahan ng piyesa', 'TCL 爆炸图 · 部件清单')}
+                {isSplit && <span className="ai-tcl-fig">{figure === 'outdoor' ? tr('Outdoor unit', 'Outdoor unit', '室外机') : tr('Indoor unit', 'Indoor unit', '室内机')}</span>}
+              </h3>
+
+              {tclChoices.length > 1 && (
+                <div className="ai-tcl-pick" role="radiogroup" aria-label={tr('TCL parts table', 'TCL parts table', 'TCL 部件表')}>
+                  {tclChoices.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={t.id === tcl?.id}
+                      className={`ai-tcl-chip${t.id === tcl?.id ? ' is-on' : ''}`}
+                      onClick={() => setTclPick(t.id)}
+                    >
+                      {t.title}
+                      <small>{t.hasPartNos ? tr('service manual', 'service manual', '维修手册') : tr("owner's manual", "owner's manual", '使用说明书')}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {tcl ? (
+                <>
+                  <p className="ai-tcl-src">
+                    {TCL_DOCS[tcl.source.doc]} · {tcl.source.heading} · {tr('p.', 'p.', '第')}
+                    {tcl.source.page}
+                    {isZh() ? '页' : ''}
+                  </p>
+                  <p className={`ai-tcl-fit${tclExact ? ' is-exact' : ''}`}>
+                    {!tcl.hasPartNos
+                      ? tr(
+                          "TCL's owner's manual names these parts and numbers them on its drawing. It prints no part numbers.",
+                          'Pinangalanan ng owner\'s manual ng TCL ang mga piyesang ito at may numero sa drawing. Walang part number na nakalimbag.',
+                          'TCL 使用说明书在图中标注了这些部件的名称和编号，但未印出零件号。',
+                        )
+                      : tclExact
+                        ? tr(
+                            `TCL's own explosion for this exact model, ${tcl.title}.`,
+                            `Sariling explosion ng TCL para sa eksaktong model na ito, ${tcl.title}.`,
+                            `这是 TCL 针对该型号 ${tcl.title} 的原厂爆炸图。`,
+                          )
+                        : tr(
+                            `The TCL manuals we hold have no explosion for ${(figureKind === 'outdoor' ? model?.outdoorModel : model?.model) ?? 'this model'}${figureKind === 'outdoor' && !model?.outdoorModel ? "'s outdoor unit" : ''}. Shown: TCL's explosion for ${tcl.title}, the same construction. Its part numbers belong to ${tcl.title} only, so order by the model on your unit's nameplate.${tcl.figure === 'outdoor' && kind !== 'vrf' ? ' The 4-way valve is fitted on heat-pump units; a cooling-only unit may not have one.' : ''}`,
+                            `Walang explosion sa mga TCL manual namin para sa ${(figureKind === 'outdoor' ? model?.outdoorModel : model?.model) ?? 'model na ito'}. Ipinapakita: explosion ng TCL para sa ${tcl.title}, parehong pagkakagawa. Para lang sa ${tcl.title} ang mga part number, kaya mag-order ayon sa model sa nameplate ng unit mo.`,
+                            `我们持有的 TCL 手册中没有 ${(figureKind === 'outdoor' ? model?.outdoorModel : model?.model) ?? '该型号'} 的爆炸图。此处显示结构相同的 TCL ${tcl.title} 爆炸图，其零件号仅适用于 ${tcl.title}，订购时请以机组铭牌型号为准。`,
+                          )}
+                  </p>
+
+                  <div className={`ai-tcl-list${tcl.hasPartNos ? '' : ' no-pn'}`} role="list">
+                    <div className="ai-tcl-head" aria-hidden="true">
+                      <span>{tr('No.', 'No.', '序号')}</span>
+                      {tcl.hasPartNos && <span>{tr('Part No.', 'Part No.', '零件号')}</span>}
+                      <span>{tr('Part name', 'Pangalan', '部件名称')}</span>
+                      <span>{tr("Q'ty", "Q'ty", '数量')}</span>
+                    </div>
+                    {tcl.rows.map((row, i) => {
+                      const on = Boolean(row.mesh) && row.mesh === selectedPart;
+                      const cells = (
+                        <>
+                          <span className="ai-tcl-no">{row.no}</span>
+                          {tcl.hasPartNos && <span className="ai-tcl-pn">{row.partNo ?? '—'}</span>}
+                          <span className="ai-tcl-name">
+                            {row.name}
+                            {row.notShown && <small>{tr('Not shown in explosion view', 'Wala sa explosion view', '爆炸图中未显示')}</small>}
+                          </span>
+                          <span className="ai-tcl-qty">{row.qty ?? '—'}</span>
+                        </>
+                      );
+                      return (
+                        <div key={`${row.no}-${i}`} role="listitem">
+                          {row.mesh ? (
+                            <button
+                              type="button"
+                              className={`ai-tcl-row${on ? ' is-on' : ''}`}
+                              aria-pressed={on}
+                              title={tr('Show this part on the exploded model', 'Ipakita sa exploded model', '在爆炸图上显示该部件')}
+                              onClick={() => showOnStage(figure, on ? null : row.mesh!)}
+                            >
+                              {cells}
+                            </button>
+                          ) : (
+                            <div className={`ai-tcl-row is-static${row.notShown ? ' is-ns' : ''}`}>{cells}</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {tcl.hasPartNos && (
+                    <p className="ai-note">
+                      {tr(
+                        "To order a spare part, TCL asks for: the model no. with indoor or outdoor, the No. in the explosion view, the part name and the quantity. Tap a row to light that part up on the exploded model.",
+                        'Para mag-order ng piyesa, hinihingi ng TCL: model no. (indoor o outdoor), No. sa explosion view, pangalan ng piyesa at dami. Pindutin ang linya para ilawan ang piyesa sa exploded model.',
+                        '订购备件时，TCL 要求提供：机型（注明室内机或室外机）、爆炸图中的序号、部件名称及数量。点击任一行即可在爆炸图上高亮该部件。',
+                      )}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="ai-tcl-fit">
+                  {tr(
+                    'The TCL manuals we hold have no exploded view for this series yet. The parts below follow TCL\'s service-manual names; we confirm the exact parts list for your model on site.',
+                    'Wala pang exploded view ng seryeng ito sa mga TCL manual namin. Sinusunod ng mga piyesa sa ibaba ang pangalan sa TCL service manual; kinukumpirma namin ang eksaktong listahan sa site.',
+                    '我们持有的 TCL 手册中暂无该系列的爆炸图。下方部件名称沿用 TCL 维修手册的叫法；具体型号的部件清单将在现场确认。',
+                  )}
+                </p>
+              )}
+            </section>
+
             <h3 className="ai-h3">{tr('What makes it different', 'Ano ang kakaiba')}</h3>
             <ol className="ai-parts">
               {features.map((f, i) => (
@@ -766,7 +982,7 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
                           type="button"
                           className="ai-bom-row"
                           onClick={() => {
-                            if (g.key === 'indoor') setExploded(true);
+                            showOnStage(g.key === 'outdoor' ? 'outdoor' : 'indoor', r.id);
                             usePartGuide.getState().show({ kind: g.figureKind, brandId: brand.id, partId: r.id, variant: target.variant });
                           }}
                         >

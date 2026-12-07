@@ -360,6 +360,127 @@ const GUIDES: Record<string, PartGuide> = {
   ),
 };
 
+/* ── Outdoor unit, part by part, as TCL's outdoor explosion splits it
+      (Service Manual pp.24–26). Shared by the split outdoor unit ('outdoor')
+      and the multi-split FMA cabinet ('vrf'). ───────────────────────────── */
+
+const OUTDOOR_GUIDES: Record<string, PartGuide> = {
+  guard: g(
+    ['Fan guard', '风扇护网'],
+    ['Keeps hands, branches and birds out of the spinning propeller.', '防止手、树枝和鸟类接触旋转的风扇。'],
+    [
+      ['It clips over the round opening in the front plate.', '它扣装在前面板的圆形开口上。'],
+      ['Hot air from the condenser blows straight out through it.', '冷凝器的热风直接从这里吹出。'],
+      ['Its open pattern is sized so it barely slows the airflow.', '网格开孔经过设计，几乎不影响风量。'],
+    ],
+    ['A guard pushed in by a knock can catch the fan blades and break them.', '护网被撞凹后可能刮到扇叶并将其打断。'],
+    ['Keep 50 cm clear in front of it; never cover the outdoor unit.', '护网前方保持 50 厘米以上空间；切勿遮盖室外机。'],
+  ),
+  panel: g(
+    ['Front plate', '前面板'],
+    ['The steel front of the fan chamber, with the round fan opening.', '风机腔的钢制正面，带有圆形出风口。'],
+    [
+      ['It holds the fan guard and shapes the air leaving the fan.', '它固定风扇护网，并引导风扇排出的气流。'],
+      ['Its ring around the opening keeps the hot air from looping back.', '开口周边的导流圈防止热风回流。'],
+      ['Removing it gives access to the propeller fan and motor.', '拆下后即可检修风扇和电机。'],
+    ],
+    ['Rust starts at scratched paint and screw holes near the coast.', '沿海地区锈蚀常从漆面划痕和螺丝孔开始。'],
+    ['Touch up scratches; refit every screw after service.', '修补漆面划痕；检修后装回所有螺丝。'],
+  ),
+  side: g(
+    ['Right plate', '右侧板'],
+    ['Closes the compressor bay and carries the service valves.', '封闭压缩机舱，并承载检修阀。'],
+    [
+      ['It wraps the right front corner and the right side of the cabinet.', '它包住机柜右前角和右侧面。'],
+      ['The valve supporter and the terminal block sit behind it.', '阀门支架和接线端子位于其后方。'],
+      ['Technicians remove it first to reach the electronics and valves.', '技师检修电控和阀门时先拆下它。'],
+    ],
+    ['Left off, it lets rain onto the outdoor PCB.', '若未装回，雨水会淋到室外机主板。'],
+    ['Always refit it and its screws after service.', '检修后务必装回侧板和螺丝。'],
+  ),
+  top: g(
+    ['Top cover', '顶盖'],
+    ['Roofs the cabinet and keeps rain off the electrical box.', '为机柜遮顶，为电控盒挡雨。'],
+    [
+      ['It screws onto the front plate, right plate and condenser frame.', '它用螺丝固定在前面板、右侧板和冷凝器框架上。'],
+      ['The electrical box hangs just beneath it.', '电控盒就挂在它的下方。'],
+      ['Lifting it off is the first step of most outdoor repairs.', '大多数室外机维修的第一步就是拆下顶盖。'],
+    ],
+    ['Things stacked on top dent it and trap heat.', '在顶上堆放物品会压凹顶盖并积聚热量。'],
+    ['Never use the outdoor unit as a shelf.', '切勿把室外机当作置物架。'],
+  ),
+  grille: g(
+    ['Grille', '后网格'],
+    ['Protects the back of the condenser coil.', '保护冷凝器盘管背面。'],
+    [
+      ['Outside air is pulled in through the grille and across the coil.', '室外空气经网格吸入并流过盘管。'],
+      ['The left grille supporter holds its edge on the side of the cabinet.', '左网格支架把它的边缘固定在机柜侧面。'],
+      ['It stops balls, branches and hands from bending the fins.', '它防止球、树枝和手压弯翅片。'],
+    ],
+    ['Leaves and plastic bags caught on it starve the coil of air.', '挂在网格上的落叶和塑料袋会让盘管进风不足。'],
+    ['Clear it during every service; keep 30 cm behind the unit.', '每次保养时清理；机组后方保持 30 厘米以上空间。'],
+  ),
+  partition: g(
+    ['Partition plate', '隔板'],
+    ['Separates the fan chamber from the compressor bay.', '把风机腔与压缩机舱分开。'],
+    [
+      ['The fan pulls air only through the coil, not around the compressor.', '风扇只经过盘管抽风，不会绕过压缩机。'],
+      ['It shields the compressor and wiring from the airflow and spray.', '它为压缩机和线路挡住气流与水雾。'],
+      ['It also stiffens the cabinet between base and top cover.', '它还在底座与顶盖之间加强机柜刚度。'],
+    ],
+    ['A loose partition rattles at high fan speed.', '隔板松动会在高风速时发出咯咯声。'],
+    ['Tighten its screws if you hear a buzz from the middle of the unit.', '若机组中部有嗡嗡声，请拧紧其螺丝。'],
+  ),
+  base: g(
+    ['Base', '底盘'],
+    ['The steel tray every outdoor part is bolted to.', '所有室外机部件都用螺栓固定在这块钢底盘上。'],
+    [
+      ['The compressor stands on rubber feet on the base.', '压缩机通过橡胶脚垫立在底盘上。'],
+      ['Its feet bolt to the wall bracket or a concrete pad.', '底脚用螺栓固定在墙架或混凝土基座上。'],
+      ['Drain holes let rain and condensate run out.', '排水孔让雨水和冷凝水流出。'],
+    ],
+    ['Rust and loose bolts cause vibration and noise.', '锈蚀和螺栓松动会引起振动和噪音。'],
+    ['Check the bracket bolts and anti-vibration pads every year.', '每年检查支架螺栓和减震垫。'],
+  ),
+  motor: g(
+    ['Outdoor motor & motor supporter', '室外电机与电机支架'],
+    ['Drives the propeller fan; the supporter holds it in front of the coil.', '驱动轴流风扇；支架把电机固定在盘管前方。'],
+    [
+      ['The outdoor PCB sets the fan speed to match the compressor.', '室外机主板根据压缩机调节风速。'],
+      ['The motor shaft carries the propeller fan.', '电机轴上装着轴流风扇。'],
+      ['The supporter bolts to the base and the top of the condenser frame.', '支架用螺栓固定在底盘和冷凝器框架顶部。'],
+    ],
+    ['Dry bearings squeal; a seized motor trips the unit on high pressure.', '轴承缺油会尖叫；电机卡死会使机组高压保护停机。'],
+    ['Listen for new noises; spin the fan by hand during service.', '留意新出现的噪音；保养时用手转动风扇检查。'],
+  ),
+  valve4: g(
+    ['4-way valve assembly', '四通阀组件'],
+    ['Reverses the refrigerant flow so a heat-pump unit can heat.', '换向冷媒流向，让热泵机组可以制热。'],
+    [
+      ['A coil on the valve slides an internal piston when the PCB energises it.', '主板给阀上的线圈通电时，阀内活塞滑动。'],
+      ['In cooling the condenser gets the hot gas; in heating the indoor coil does.', '制冷时热气体送往冷凝器；制热时送往室内盘管。'],
+      ['It also switches over briefly to defrost the outdoor coil.', '它还会短暂换向为室外盘管除霜。'],
+    ],
+    ['A stuck valve gives warm air in cooling, or no heat.', '阀门卡住会导致制冷时吹热风或无法制热。'],
+    ['Cooling-only units may not have one; check the nameplate model.', '单冷机型可能没有四通阀；请核对铭牌型号。'],
+  ),
+  eev: g(
+    ['Electronic expansion valve', '电子膨胀阀'],
+    ['Meters exactly how much refrigerant goes to each indoor unit.', '精确控制送往每台室内机的冷媒量。'],
+    [
+      ['A stepper coil on top moves a needle inside the brass body.', '顶部的步进线圈驱动黄铜阀体内的阀针。'],
+      ['The outdoor PCB opens it more or less from the pipe sensors.', '室外机主板根据管温传感器调节开度。'],
+      ['On a multi split each indoor branch gets its own valve.', '一拖多机型的每个室内支路都有独立的阀门。'],
+    ],
+    ['A failed coil leaves one room warm while others cool.', '线圈故障会让一个房间不冷而其他房间正常。'],
+    ['Diagnosed with the error code and a coil resistance test.', '通过故障代码和线圈电阻测试诊断。'],
+  ),
+};
+
+for (const prefix of ['outdoor', 'vrf']) {
+  for (const [id, guide] of Object.entries(OUTDOOR_GUIDES)) GUIDES[`${prefix}:${id}`] = guide;
+}
+
 /** Guide for a part of a given model kind (kind override first, then the generic part). */
 export function guideFor(kind: string, partId: string): PartGuide | null {
   return GUIDES[`${kind}:${partId}`] ?? GUIDES[partId] ?? null;

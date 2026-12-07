@@ -39,6 +39,9 @@ const BASE: Record<string, [number, number]> = {
   grille: [600, 1400],
   louver: [800, 1800],
   drain: [700, 1500],
+  guard: [450, 1100],
+  side: [700, 1500],
+  partition: [350, 800],
 
   /* Air path */
   filter: [450, 950],
@@ -52,6 +55,8 @@ const BASE: Record<string, [number, number]> = {
   condenser: [4200, 8800],
   compressor: [8500, 16000],
   ports: [900, 1900],
+  valve4: [2200, 4400],
+  eev: [1800, 3800],
 
   /* Electronics */
   pcb: [3200, 7000],
@@ -73,13 +78,16 @@ const KIND_X: Record<UnitKind, number> = {
 };
 
 /** Quantities that differ from one, matching what each 3D model actually shows. */
-const QTY: Partial<Record<UnitKind, Record<string, number>>> = {
+const QTY: Partial<Record<UnitKind | 'outdoor', Record<string, number>>> = {
   wall: { filter: 2 },
   window: { filter: 1 },
   floor: { filter: 1, louver: 2 },
   cassette: { louver: 4, filter: 1, sensor: 1 },
   ducted: { blower: 2, filter: 2 },
-  vrf: { fan: 1, ports: 2, coil: 3 },
+  /* TCL outdoor explosion: a two-way + three-way valve per indoor unit
+     (FMA-32I4HD/DVO prints 4 + 4), one condenser, one propeller fan. */
+  vrf: { ports: 8 },
+  outdoor: { ports: 2 },
   packaged: { blower: 3 },
 };
 
@@ -103,7 +111,7 @@ export function partPrice(kind: string, partId: string, variant?: string): PartP
   const btu = variant ? btuFromVariant(variant) : 13500;
   const cap = Math.min(1.9, Math.max(0.7, Math.pow(btu / 13500, 0.42)));
 
-  const qty = QTY[kind as UnitKind]?.[partId] ?? 1;
+  const qty = QTY[kind as UnitKind | 'outdoor']?.[partId] ?? 1;
   return {
     qty,
     low: round(base[0] * mult * cap),

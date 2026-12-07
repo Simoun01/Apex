@@ -5,7 +5,10 @@ import type { ReactNode } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Brand, UnitKind } from '../../data/airconBrands';
+import { MODEL_PARTS } from '../../data/modelParts';
 import { partPrice, priceRange } from '../../data/partPrices';
+import { tclNumbersFor } from '../../data/tclServiceParts';
+import type { TclPartTable } from '../../data/tclServiceParts';
 import { tr } from '../../i18n/tr';
 
 /* ============================================================================
@@ -46,6 +49,8 @@ interface ExplodeCtxValue {
   kind?: string;
   variant?: string;
   prices?: boolean;
+  /** The TCL exploded-view table in use: labels carry its numbers */
+  tcl?: TclPartTable;
 }
 
 const ExplodeCtx = createContext<ExplodeCtxValue | null>(null);
@@ -58,6 +63,7 @@ export function ExplodeProvider({
   kind,
   variant,
   prices = false,
+  tcl,
   children,
 }: {
   explodeRef: ExplodeRef;
@@ -68,11 +74,13 @@ export function ExplodeProvider({
   variant?: string;
   /** Show the indicative part price + quantity under each exploded label */
   prices?: boolean;
+  /** TCL explosion table whose numbers the labels show */
+  tcl?: TclPartTable;
   children: ReactNode;
 }) {
   const value = useMemo(
-    () => ({ ref: explodeRef, labels, en, spread, kind, variant, prices }),
-    [explodeRef, labels, en, spread, kind, variant, prices],
+    () => ({ ref: explodeRef, labels, en, spread, kind, variant, prices, tcl }),
+    [explodeRef, labels, en, spread, kind, variant, prices, tcl],
   );
   useFrame((_, dt) => {
     const s = explodeRef.current;
@@ -104,9 +112,9 @@ export interface ModelInteraction {
 export const InteractionCtx = createContext<ModelInteraction>({});
 
 /** Outer casing parts: ghosted in x-ray */
-const SHELL_IDS = new Set(['panel', 'casing', 'top', 'frame']);
+const SHELL_IDS = new Set(['panel', 'casing', 'top', 'frame', 'side', 'guard', 'grille']);
 /** Parts that collect dust: tinted by `dirt` */
-const DIRTY_IDS = new Set(['coil', 'filter', 'crossflow', 'blower', 'fan', 'condenser']);
+const DIRTY_IDS = new Set(['coil', 'filter', 'crossflow', 'blower', 'fan', 'condenser', 'guard']);
 const DIRT = new THREE.Color('#6b5b4b');
 
 type MatLike = THREE.Material & { color?: THREE.Color; opacity: number };
@@ -227,6 +235,11 @@ export function Part({
   if (ix.isolate && ix.isolate !== id) return null;
 
   const price = ctx?.prices && ctx.kind ? partPrice(ctx.kind, id, ctx.variant) : null;
+  /* The label names the part the way TCL's parts list does (from the parts
+     manifest for this kind) and, when a TCL explosion table is in use, the
+     numbers it carries in that drawing. */
+  const named = ctx?.kind ? MODEL_PARTS[ctx.kind]?.find((mp) => mp.id === id) : undefined;
+  const tclNos = ctx?.tcl ? tclNumbersFor(ctx.tcl, id) : [];
   const selected = ix.selected === id;
   const lit = !selected && Boolean(ix.highlighted?.includes(id));
   const glowColor = selected ? '#f97316' : lit ? '#22d3ee' : hover ? '#e2e8f0' : null;
@@ -278,7 +291,8 @@ export function Part({
       {showLabel && (
         <Html position={at} center zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
           <div ref={label} className="am-label is-on">
-            <span className="am-label-n">{tr(en, tl ?? en)}</span>
+            {tclNos.length > 0 && <span className="am-label-tcl">TCL #{tclNos.join(' · #')}</span>}
+            <span className="am-label-n">{named ? tr(named.en, named.tl) : tr(en, tl ?? en)}</span>
             {ctx?.prices && price && (
               <span className="am-label-p">
                 <em>×{price.qty}</em>
@@ -676,6 +690,8 @@ export interface ModelProps {
    *  "777 × 201 × 250" (L × W × H in mm). Overrides the series default, so a
    *  2.5 HP cabinet is visibly bigger than a 1 HP one. */
   sizeMm?: string;
+  /** Multi-split outdoor units: how many indoor units it serves (valve pairs) */
+  branches?: number;
 }
 
 /* ── Wall-split finishes ────────────────────────────────────────────────────
@@ -960,37 +976,225 @@ function CompanionOutdoor({ brand, motionRef, at }: ModelProps & { at: V3 }) {
   );
 }
 
-/** TCL split-type outdoor condenser at its published size, 777 × 498 × 290 mm,
- *  front facing +z: spiral fan guard, louvred discharge and the red badge. */
-export function OutdoorCondenser({ brand, motionRef }: ModelProps) {
+/* ── TCL outdoor unit, built from TCL's own explosion ────────────────────────
+   TCL Multi Inverter Service Manual, §6, outdoor units FMA-18I2HD/DVO,
+   FMA-27I3HD/DVO and FMA-32I4HD/DVO (printed pp.24–26). All three share one
+   drawing, numbered 1–24, and this model is made of exactly those
+   sub-assemblies, coming apart the way the drawing shows them:
+
+     1 Grille · 7 Left grille supporter      → 'grille'   (back)
+     2 Top cover                             → 'top'      (up)
+     3 Condenser (L-shaped, back + left)     → 'coil'     (back-left)
+     4 Outdoor motor supporter · 5 Motor     → 'motor'    (forward)
+     6 Propeller fan                         → 'fan'      (forward)
+     8 Front plate                           → 'panel'    (forward-left)
+     9 Fan guard                             → 'guard'    (furthest forward)
+    10 Compressor                            → 'compressor'
+    11 4-way valve · 12 4-way valve assembly → 'valve4'
+    13 Base                                  → 'base'     (down)
+    14 Right plate                           → 'side'     (right)
+    15 Two-way valve · 16 Valve supporter ·
+    17 Three-way valve                       → 'ports'    (right, one pair per indoor unit)
+    18–22 Electrical box cover, cable clamp,
+          terminal, outdoor PCB, inductor    → 'controls' (up-right)
+    23 Electronic expand valve assembly      → 'eev'
+    24 Partition plate                       → 'partition'
+
+   The split-type outdoor unit of a residential system (777 × 498 × 290 mm)
+   and the multi-split FMA cabinet (up to 990 × 910 × 340 mm) are the same
+   construction at different sizes, so both use this builder.
+   ──────────────────────────────────────────────────────────────────────── */
+
+/** Front plate (#8): the fan half of the front, with the round fan opening. */
+function FrontPlate({ w, h, cx, rf, color }: { w: number; h: number; cx: number; rf: number; color: string }) {
+  const geo = useMemo(() => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-w / 2, -h / 2);
+    sh.lineTo(w / 2, -h / 2);
+    sh.lineTo(w / 2, h / 2);
+    sh.lineTo(-w / 2, h / 2);
+    sh.lineTo(-w / 2, -h / 2);
+    const hole = new THREE.Path();
+    hole.absarc(cx, 0, rf, 0, Math.PI * 2, true);
+    sh.holes.push(hole);
+    return new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: false, curveSegments: 48 });
+  }, [w, h, cx, rf]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshPhysicalMaterial color={color} roughness={0.42} metalness={0.25} clearcoat={0.35} clearcoatRoughness={0.4} />
+    </mesh>
+  );
+}
+
+export interface TclOutdoorProps extends ModelProps {
+  /** Net width × height × depth, metres */
+  size?: V3;
+  /** CoolPro residential cabinets wear TCL's spiral guard; FMA cabinets a bar guard */
+  spiral?: boolean;
+}
+
+export function TclOutdoorUnit({ brand, motionRef, size = [0.777, 0.498, 0.29], branches = 1, spiral = true }: TclOutdoorProps) {
+  const [W, H, D] = size;
+  const fanW = W * 0.64;
+  const bayW = W - fanW;
+  const fx = -W / 2 + fanW / 2; // fan centre, x
+  const bx = W / 2 - bayW / 2; // compressor bay centre, x
+  const px = -W / 2 + fanW; // partition plate, x
+  const rf = Math.min(fanW * 0.43, H * 0.42); // fan opening radius
+  const zf = D / 2;
+  const t = 0.008; // sheet steel
+  const compH = Math.min(0.34, H * 0.52);
+  const compR = Math.min(0.085, bayW * 0.26);
+  const valves = Math.max(1, Math.min(5, branches));
+  const tubes = Math.max(4, Math.round(H / 0.08)); // copper tube passes through the condenser
+  const body = brand.body;
+
   return (
     <group>
-      <Part id="casing" en="Outdoor cabinet" tl="Outdoor cabinet" dir={[0, 1, 0]} dist={0.42} at={[0.2, 0.3, 0.1]}>
-        <RB s={[0.777, 0.498, 0.29]} radius={0.018} m={<Painted color={brand.body} />} />
-        {/* right-hand service bay louvres */}
-        <Fins count={12} size={[0.16, 0.006, 0.01]} gap={0.032} axis="y" p={[0.28, -0.02, 0.147]} color={brand.trim} />
-        {/* TCL red badge, lower right as on the CoolPro cabinets */}
-        <RB p={[0.3, -0.195, 0.148]} s={[0.07, 0.026, 0.003]} radius={0.003} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.22} />} smooth={3} />
-        <B p={[0.26, 0.18, 0.148]} s={[0.1, 0.045, 0.004]} m={<Matte color="#cbd5e1" />} shadow={false} />
+      {/* 13 Base */}
+      <Part id="base" en="Base" dir={[0, -1, 0]} dist={0.3} at={[0, -H / 2, zf]}>
+        <B p={[0, -H / 2 + 0.012, 0]} s={[W, 0.024, D]} m={<Painted color="#3b4350" />} />
+        {[-1, 1].map((sx) => (
+          <B key={sx} p={[sx * W * 0.36, -H / 2 - 0.012, 0]} s={[0.05, 0.024, D + 0.06]} m={<Painted color="#2b323c" />} />
+        ))}
       </Part>
-      <Part id="fan" en="Advanced 3D propeller fan" tl="Advanced 3D propeller fan" dir={[0, 0, 1]} dist={0.32} at={[-0.1, 0.24, 0.2]}>
-        <group position={[-0.1, 0, 0.152]}>
-          <Propeller r={0.21} motionRef={motionRef} rate={11} color="#4b5563" />
+
+      {/* 3 Condenser — L-shaped coil along the back and the left side */}
+      <Part id="coil" en="Condenser" dir={[-0.35, 0, -1]} dist={0.22} at={[-W * 0.2, H * 0.3, -zf]}>
+        <Fins count={Math.round((W - 0.06) / 0.009)} size={[0.0016, H - 0.08, 0.024]} gap={0.009} p={[-0.03, 0, -zf + 0.03]} />
+        <Fins count={Math.round((D - 0.07) / 0.009)} size={[0.024, H - 0.08, 0.0016]} gap={0.009} axis="z" p={[-W / 2 + 0.02, 0, -0.01]} />
+        {Array.from({ length: tubes }, (_, i) => {
+          const y = -H / 2 + 0.07 + (i * (H - 0.14)) / (tubes - 1);
+          return (
+            <group key={i}>
+              <Cyl p={[-0.03, y, -zf + 0.03]} r={[0, 0, Math.PI / 2]} rad={0.0045} len={W - 0.06} m={<meshStandardMaterial {...COPPER} />} seg={10} />
+              <Cyl p={[-W / 2 + 0.02, y, -0.01]} r={[Math.PI / 2, 0, 0]} rad={0.0045} len={D - 0.07} m={<meshStandardMaterial {...COPPER} />} seg={10} />
+            </group>
+          );
+        })}
+      </Part>
+
+      {/* 1 Grille (rear wire grille) · 7 Left grille supporter */}
+      <Part id="grille" en="Grille" dir={[-0.2, 0, -1]} dist={0.32} at={[W * 0.2, H * 0.32, -zf - 0.02]}>
+        <Fins count={Math.round(H / 0.035)} size={[W - 0.04, 0.003, 0.003]} gap={0.035} axis="y" p={[-0.01, 0, -zf - 0.006]} color="#59626f" metal={0.6} />
+        <Fins count={Math.round(W / 0.12)} size={[0.003, H - 0.04, 0.003]} gap={0.12} p={[-0.01, 0, -zf - 0.009]} color="#59626f" metal={0.6} />
+        <B p={[-W / 2 + 0.004, 0, zf - 0.03]} s={[0.012, H - 0.02, 0.05]} m={<Painted color={body} />} />
+      </Part>
+
+      {/* 24 Partition plate — splits the fan chamber from the compressor bay */}
+      <Part id="partition" en="Partition plate" dir={[0.15, 0.55, 1]} dist={0.26} at={[px, H * 0.2, 0]}>
+        <B p={[px, -0.02, -0.01]} s={[0.006, H - 0.08, D - 0.06]} m={<Metal color="#aeb6c0" rough={0.45} metal={0.6} />} />
+      </Part>
+
+      {/* 10 Compressor */}
+      <Part id="compressor" en="Compressor" dir={[0.15, -0.35, 1]} dist={0.34} at={[bx, -H * 0.1, 0.05]}>
+        <Compressor p={[bx + compR * 0.35, -H / 2 + 0.03 + compH / 2, -0.02]} h={compH} rad={compR} />
+      </Part>
+
+      {/* 11 4-way valve · 12 4-way valve assembly */}
+      <Part id="valve4" en="4-way valve assembly" dir={[0.2, 1, 0.6]} dist={0.36} at={[bx, H * 0.2, -0.05]}>
+        <group position={[bx - bayW * 0.12, H * 0.1, -D * 0.18]}>
+          <Cyl r={[0, 0, Math.PI / 2]} rad={0.016} len={0.07} m={<meshStandardMaterial {...BRASS} />} />
+          <B p={[0, 0.026, 0]} s={[0.03, 0.022, 0.022]} m={<Matte color="#111827" />} />
+          <Pipe pts={[[-0.03, -0.012, 0], [-0.03, -0.07, 0.01], [-0.06, -0.12, 0.03]]} r={0.006} />
+          <Pipe pts={[[0.03, -0.012, 0], [0.03, -0.08, -0.01], [0.06, -0.13, 0.02]]} r={0.006} />
+          <Pipe pts={[[0, 0.016, 0], [0, 0.05, -0.02], [-0.05, 0.07, -0.03]]} r={0.006} />
         </group>
       </Part>
-      <Part id="compressor" en="Twin rotary DC inverter compressor" tl="Twin rotary DC inverter compressor" dir={[1, 0, 0.3]} dist={0.42} at={[0.27, 0.05, 0]}>
-        <Compressor p={[0.25, -0.06, -0.02]} h={0.3} rad={0.075} />
-      </Part>
-      <Part id="coil" en="Condenser coil (copper U bends)" tl="Condenser coil (copper U bends)" dir={[0, 0, -1]} dist={0.3} at={[0, 0.3, -0.17]}>
-        <Fins count={60} size={[0.0016, 0.5, 0.012]} gap={0.012} p={[0, 0, -0.152]} />
-      </Part>
-      <Part id="ports" en="R32 service valves" tl="R32 service valves" dir={[1, -0.3, 0.6]} dist={0.3} at={[0.35, -0.25, 0.18]}>
-        {[0.33, 0.37].map((x) => (
-          <Cyl key={x} p={[x, -0.2, 0.17]} r={[Math.PI / 2, 0, 0]} rad={0.012} len={0.04} m={<meshStandardMaterial {...BRASS} />} />
+
+      {/* 23 Electronic expand valve assembly — one coil per indoor branch */}
+      <Part id="eev" en="Electronic expand valve assembly" dir={[1, 0.6, -0.3]} dist={0.42} at={[bx + bayW * 0.2, -H * 0.05, -D * 0.25]}>
+        {Array.from({ length: valves }, (_, i) => (
+          <group key={i} position={[bx + bayW * 0.22, -H * 0.12 + i * 0.05, -D * 0.28]}>
+            <Cyl rad={0.014} len={0.028} m={<Matte color="#1f2937" />} />
+            <Cyl p={[0, -0.024, 0]} rad={0.008} len={0.022} m={<meshStandardMaterial {...BRASS} />} />
+            <Pipe pts={[[0, -0.035, 0], [0.02, -0.045, 0.01], [0.05, -0.04, 0.02]]} r={0.004} />
+          </group>
         ))}
+      </Part>
+
+      {/* 18–22 Electrical box cover, cable clamp, terminal, outdoor PCB assembly, inductor */}
+      <Part id="controls" en="Electrical box & outdoor PCB assembly" dir={[0.55, 1, 0.25]} dist={0.42} at={[bx, H / 2 - 0.05, 0.05]}>
+        <B p={[bx, H / 2 - 0.07, 0.01]} s={[bayW - 0.03, 0.06, D * 0.72]} m={<Painted color="#cfd6de" />} />
+        <Pcb p={[bx, H / 2 - 0.037, 0.01]} s={[bayW - 0.06, D * 0.62]} r={[-Math.PI / 2, 0, 0]} />
+        <B p={[bx - bayW * 0.25, H / 2 - 0.02, D * 0.2]} s={[0.04, 0.03, 0.03]} m={<Matte color="#334155" />} />
+        <B p={[bx + bayW * 0.3, H / 2 - 0.1, zf - 0.04]} s={[0.05, 0.03, 0.012]} m={<Matte color="#e2e8f0" />} />
+      </Part>
+
+      {/* 15 Two-way valve · 16 Valve supporter · 17 Three-way valve */}
+      <Part id="ports" en="Two-way & three-way valves" dir={[1, -0.25, 0.35]} dist={0.48} at={[W / 2 + 0.03, -H / 2 + 0.08, -D * 0.15]}>
+        <B p={[W / 2 - 0.006, -H / 2 + 0.05 + (valves * 0.045) / 2, -D * 0.18]} s={[0.006, valves * 0.045 + 0.04, 0.11]} m={<Metal color="#9aa3ae" />} />
+        {Array.from({ length: valves }, (_, i) => {
+          const y = -H / 2 + 0.07 + i * 0.045;
+          return (
+            <group key={i}>
+              <Cyl p={[W / 2 + 0.016, y, -D * 0.18 - 0.027]} r={[0, 0, Math.PI / 2]} rad={0.012} len={0.035} m={<meshStandardMaterial {...BRASS} />} />
+              <Cyl p={[W / 2 + 0.018, y, -D * 0.18 + 0.027]} r={[0, 0, Math.PI / 2]} rad={0.016} len={0.04} m={<meshStandardMaterial {...BRASS} />} />
+            </group>
+          );
+        })}
+      </Part>
+
+      {/* 4 Outdoor motor supporter · 5 Outdoor motor */}
+      <Part id="motor" en="Outdoor motor & motor supporter" dir={[0, 0.25, 1]} dist={0.3} at={[fx, H * 0.36, zf - 0.12]}>
+        <B p={[fx, 0, zf - 0.17]} s={[0.03, H - 0.06, 0.012]} m={<Metal color="#7c8794" />} />
+        <B p={[fx, H * 0.22, zf - 0.17]} s={[fanW * 0.7, 0.025, 0.012]} m={<Metal color="#7c8794" />} />
+        <Motor p={[fx, 0, zf - 0.12]} r={[0, Math.PI / 2, 0]} rad={Math.min(0.05, rf * 0.26)} len={0.07} />
+      </Part>
+
+      {/* 6 Propeller fan */}
+      <Part id="fan" en="Propeller fan" dir={[0, 0, 1]} dist={0.36} at={[fx + rf * 0.6, rf * 0.6, zf]}>
+        <group position={[fx, 0, zf - 0.065]}>
+          <Propeller r={rf * 0.94} motionRef={motionRef} rate={11} color="#4b5563" guard={false} />
+        </group>
+      </Part>
+
+      {/* 8 Front plate */}
+      <Part id="panel" en="Front plate" dir={[-0.2, 0, 1]} dist={0.46} at={[-W / 2 + 0.06, H * 0.38, zf]}>
+        <group position={[-W / 2 + fanW / 2, 0, zf - t]}>
+          <FrontPlate w={fanW} h={H} cx={0} rf={rf} color={body} />
+        </group>
+        <mesh position={[fx, 0, zf + 0.001]}>
+          <torusGeometry args={[rf + 0.008, 0.009, 10, 64]} />
+          <Painted color={brand.trim} />
+        </mesh>
+      </Part>
+
+      {/* 14 Right plate — wraps the bay front and the right side */}
+      <Part id="side" en="Right plate" dir={[1, 0, 0.25]} dist={0.4} at={[W / 2, H * 0.3, zf - 0.05]}>
+        <B p={[bx, 0, zf - t / 2]} s={[bayW, H, t]} m={<Painted color={body} />} />
+        <B p={[W / 2 - t / 2, 0, 0]} s={[t, H, D]} m={<Painted color={body} />} />
+        <Fins count={Math.max(5, Math.round(H / 0.05))} size={[bayW * 0.55, 0.006, 0.006]} gap={0.032} axis="y" p={[bx, -H * 0.05, zf + 0.002]} color={brand.trim} />
+        {/* TCL red badge, lower right as on the CoolPro cabinets */}
+        <RB p={[bx, -H / 2 + 0.05, zf + 0.002]} s={[0.07, 0.026, 0.003]} radius={0.003} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.22} />} smooth={3} />
+      </Part>
+
+      {/* 9 Fan guard */}
+      <Part id="guard" en="Fan guard" dir={[0, 0, 1]} dist={0.6} at={[fx - rf * 0.7, -rf * 0.7, zf + 0.02]}>
+        <group position={[fx, 0, zf + 0.012]}>
+          {spiral ? (
+            <SpiralGuard r={rf} />
+          ) : (
+            <>
+              <Fins count={Math.round((rf * 2) / 0.022)} size={[rf * 2, 0.004, 0.004]} gap={0.022} axis="y" color="#59626f" metal={0.6} />
+              <Fins count={5} size={[0.004, rf * 2, 0.004]} gap={(rf * 2) / 5} p={[0, 0, -0.004]} color="#59626f" metal={0.6} />
+            </>
+          )}
+        </group>
+      </Part>
+
+      {/* 2 Top cover */}
+      <Part id="top" en="Top cover" dir={[0, 1, 0]} dist={0.36} at={[-W * 0.15, H / 2, 0]}>
+        <B p={[0, H / 2 + t / 2, 0]} s={[W + 0.01, t, D + 0.01]} m={<Painted color={body} />} />
       </Part>
     </group>
   );
+}
+
+/** TCL split-type outdoor unit at its published size, 777 × 498 × 290 mm. */
+export function OutdoorCondenser(props: ModelProps) {
+  return <TclOutdoorUnit {...props} size={[0.777, 0.498, 0.29]} branches={1} spiral />;
 }
 
 /* ── Floor-standing tower ── */
@@ -1123,77 +1327,20 @@ function WindowModel({ brand, motionRef }: ModelProps) {
   );
 }
 
-/* ── VRF outdoor module ── */
+/* ── Multi-split outdoor — CoolPro Industrial+ FMA-14I2HD/DVO … FMA-45I5HD/DVO.
+      Front-discharge cabinet from TCL's outdoor explosion; drawn at the
+      largest published cabinet, 990 × 910 × 340 mm, unless the selected
+      model's size is passed in. ── */
 
-function VrfModel({ brand, motionRef }: ModelProps) {
-  return (
-    <group>
-      <Part id="frame" en="Base frame & rear panel" tl="Base frame at likod na panel" at={[0.36, -0.82, -0.2]}>
-        <B p={[0, -0.775, 0]} s={[0.98, 0.05, 0.78]} m={<Painted color="#2a323e" />} />
-        <B p={[0, 0, -0.375]} s={[0.96, 1.5, 0.012]} m={<Painted color={brand.body} />} />
-        {[-0.47, 0.47].map((x) =>
-          [-0.37, 0.37].map((z) => <B key={`${x}${z}`} p={[x, 0, z]} s={[0.025, 1.52, 0.025]} m={<Painted color={brand.body} />} />),
-        )}
-      </Part>
-      <Part id="coil" en="Condenser coil (copper U bends)" tl="Condenser coil (copper U bends)" at={[-0.3, 0.55, 0.38]}>
-        <Fins count={150} size={[0.0016, 0.9, 0.04]} gap={0.006} p={[0, 0.12, 0.34]} />
-        {[-0.44, 0.44].map((x) => (
-          <Fins key={x} count={110} size={[0.04, 0.9, 0.0016]} gap={0.006} axis="z" p={[x, 0.12, -0.02]} />
-        ))}
-        {[-0.25, 0.0, 0.25, 0.5].map((y) => (
-          <Cyl key={y} p={[0, y, 0.34]} r={[0, 0, Math.PI / 2]} rad={0.006} len={0.9} m={<meshStandardMaterial {...COPPER} />} seg={12} />
-        ))}
-        <Fins count={32} size={[0.9, 0.006, 0.01]} gap={0.028} axis="y" p={[0, 0.12, 0.372]} color={brand.trim} metal={0.4} />
-      </Part>
-      <Part id="compressor" en="Twin rotary DC inverter compressor" tl="Twin rotary DC inverter compressor" dir={[-0.4, 0, 1]} dist={0.5} at={[-0.2, -0.26, 0.1]}>
-        <Compressor p={[-0.2, -0.5, 0.05]} h={0.42} rad={0.13} scroll />
-      </Part>
-      <Part id="controls" en="Inverter PCB & leakage alarm" tl="Inverter PCB at leakage alarm" dir={[1, 0, 0.7]} dist={0.6} at={[0.3, -0.2, 0.3]}>
-        <B p={[0.3, -0.34, 0.24]} s={[0.24, 0.2, 0.08]} m={<Painted color="#cfd6de" />} />
-        <Pcb p={[0.3, -0.34, 0.283]} s={[0.2, 0.16]} />
-      </Part>
-      <Part id="ports" en="Branch service valves" tl="Branch service valves" dir={[1, -0.2, 0.6]} dist={0.42} at={[0.36, -0.62, 0.44]}>
-        {[0.32, 0.41].map((x) => (
-          <group key={x}>
-            <Cyl p={[x, -0.68, 0.4]} r={[Math.PI / 2, 0, 0]} rad={0.022} len={0.06} m={<meshStandardMaterial {...BRASS} />} />
-            <Cyl p={[x, -0.68, 0.435]} r={[Math.PI / 2, 0, 0]} rad={0.012} len={0.03} m={<meshStandardMaterial {...BRASS} />} />
-          </group>
-        ))}
-      </Part>
-      <Part id="panel" en="Front service panel" tl="Front service panel" dir={[0, 0, 1]} dist={0.62} at={[-0.25, -0.35, 0.4]}>
-        <RB p={[0, -0.5, 0.385]} s={[0.94, 0.5, 0.012]} radius={0.005} smooth={3} m={<Painted color={brand.body} />} />
-        <B p={[-0.32, -0.66, 0.393]} s={[0.2, 0.1, 0.004]} m={<Matte color="#0b1f3a" />} shadow={false} />
-        <B p={[-0.32, -0.62, 0.396]} s={[0.04, 0.012, 0.002]} m={<meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={1.2} />} shadow={false} />
-        <B p={[0.3, -0.3, 0.393]} s={[0.14, 0.02, 0.003]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={0.9} />} shadow={false} />
-        {[-0.44, 0.44].map((x) => (
-          <B key={x} p={[x, -0.5, 0.394]} s={[0.012, 0.06, 0.004]} m={<Metal />} shadow={false} />
-        ))}
-      </Part>
-      <Part id="fan" en="Advanced 3D propeller fan" tl="Advanced 3D propeller fan" dir={[0, 1, 0]} dist={0.32} at={[0.3, 0.85, 0]}>
-        <group position={[0, 0.76, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <Propeller r={0.32} motionRef={motionRef} rate={8} blades={4} guard={false} />
-        </group>
-        <Motor p={[0, 0.7, 0]} r={[0, 0, Math.PI / 2]} rad={0.06} len={0.1} />
-      </Part>
-      <Part id="top" en="Top cover & fan guard" tl="Top cover at fan guard" dir={[0, 1, 0]} dist={0.7} at={[-0.35, 0.9, 0.2]}>
-        <B p={[0, 0.775, 0]} s={[0.98, 0.03, 0.78]} m={<Painted color={brand.body} />} />
-        <Cyl p={[0, 0.82, 0]} rad={[0.34, 0.36]} len={0.07} open m={<meshPhysicalMaterial color={brand.body} roughness={0.4} side={THREE.DoubleSide} />} />
-        <group position={[0, 0.857, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          {[0.1, 0.18, 0.26, 0.34].map((k) => (
-            <mesh key={k}>
-              <torusGeometry args={[k, 0.004, 6, 64]} />
-              <Metal color="#5b6676" />
-            </mesh>
-          ))}
-          {Array.from({ length: 6 }, (_, i) => (
-            <group key={i} rotation={[0, 0, (i * Math.PI) / 6]}>
-              <B s={[0.68, 0.005, 0.005]} m={<Metal color="#5b6676" />} shadow={false} />
-            </group>
-          ))}
-        </group>
-      </Part>
-    </group>
-  );
+/** "990 × 910 × 340" (W × H × D, mm) → metres. */
+function parseMm(sizeMm?: string): V3 | null {
+  if (!sizeMm) return null;
+  const n = sizeMm.split(/[×x]/).map((v) => parseFloat(v) / 1000);
+  return n.length === 3 && n.every((v) => v > 0) ? [n[0], n[1], n[2]] : null;
+}
+
+function VrfModel({ brand, motionRef, sizeMm, branches }: ModelProps) {
+  return <TclOutdoorUnit brand={brand} motionRef={motionRef} size={parseMm(sizeMm) ?? [0.99, 0.91, 0.34]} branches={branches ?? 4} spiral={false} />;
 }
 
 /* ── Packaged rooftop unit ── */
