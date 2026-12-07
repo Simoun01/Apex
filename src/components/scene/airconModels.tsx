@@ -530,9 +530,14 @@ export function Propeller({
       </mesh>
       <group ref={spin}>
         {Array.from({ length: blades }, (_, i) => (
-          <mesh key={i} geometry={blade} rotation={[0.28, 0, (i * Math.PI * 2) / blades]} castShadow>
-            <meshPhysicalMaterial color={color} roughness={0.42} metalness={0.15} clearcoat={0.3} side={THREE.DoubleSide} />
-          </mesh>
+          // Spin each blade into place first, then pitch it about its own radial axis.
+          // (A single Euler [pitch, 0, angle] tilts every blade about the same world
+          // X axis, pushing one behind the backing disc so it renders as a stub.)
+          <group key={i} rotation={[0, 0, (i * Math.PI * 2) / blades]}>
+            <mesh geometry={blade} rotation={[0.28, 0, 0]} castShadow>
+              <meshPhysicalMaterial color={color} roughness={0.42} metalness={0.15} clearcoat={0.3} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
         ))}
         <Cyl r={[Math.PI / 2, 0, 0]} rad={[r * 0.13, r * 0.16]} len={0.05} m={<Metal color="#9aa5b3" />} />
       </group>
@@ -1204,8 +1209,8 @@ function FloorModel({ brand, motionRef, companion }: ModelProps) {
   useFrame(({ clock }) => {
     if (!vanes.current) return;
     const sp = motionRef ? motionRef.current.speed : 0.5;
-    const a = Math.sin(clock.elapsedTime * (0.5 + sp * 0.5)) * 0.45;
-    vanes.current.children.forEach((c) => (c.rotation.y = a));
+    const a = -0.25 + Math.sin(clock.elapsedTime * (0.5 + sp * 0.5)) * 0.3;
+    vanes.current.children.forEach((c) => (c.rotation.x = a));
   });
   return (
     <group>
@@ -1230,23 +1235,40 @@ function FloorModel({ brand, motionRef, companion }: ModelProps) {
         <B p={[0, -0.5, 0.13]} s={[0.44, 0.52, 0.006]} m={<meshStandardMaterial color="#9aa8b8" transparent opacity={0.6} roughness={0.9} />} shadow={false} />
         <Fins count={24} size={[0.44, 0.004, 0.006]} gap={0.021} axis="y" p={[0, -0.5, 0.133]} color="#cbd5e1" metal={0} />
       </Part>
+      {/* Front panel drawn after TCL's CoolPro floor-standing cabinet: top
+          outlet with horizontal auto-swing blades, LCD window, two divider
+          lines and a full-width lower intake grille. */}
       <Part id="panel" en="Front panel & display" tl="Front panel at display" dir={[0, 0, 1]} dist={0.62} at={[-0.18, 0.1, 0.2]}>
         <RB p={[0, 0, 0.12]} s={[0.52, 1.72, 0.08]} radius={0.035} m={<meshPhysicalMaterial color={brand.body} roughness={0.22} clearcoat={0.9} clearcoatRoughness={0.1} />} />
-        <B p={[0, 0.72, 0.161]} s={[0.48, 0.008, 0.003]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={1.1} />} shadow={false} />
-        <RB p={[0, 0.83, 0.161]} s={[0.2, 0.07, 0.004]} radius={0.003} smooth={3} m={<meshPhysicalMaterial color="#0a0f1a" roughness={0.08} clearcoat={1} />} />
-        <group position={[0, 0.83, 0.164]}>
-          {[-0.032, 0.03].map((x) => (
-            <B key={x} p={[x, 0, 0]} s={[0.046, 0.04, 0.001]} m={<meshStandardMaterial color={brand.accent} emissive={brand.accent} emissiveIntensity={1.4} />} shadow={false} />
+        {/* outlet opening */}
+        <B p={[0, 0.64, 0.158]} s={[0.42, 0.3, 0.006]} m={<Matte color="#1b222c" />} shadow={false} />
+        {/* fixed vertical vanes inside the outlet */}
+        {Array.from({ length: 11 }, (_, i) => (
+          <B key={i} p={[(i - 5) * 0.036, 0.64, 0.159]} s={[0.003, 0.28, 0.01]} m={<Matte color="#59636f" />} shadow={false} />
+        ))}
+        {/* divider lines */}
+        {[0.45, -0.12].map((y) => (
+          <B key={y} p={[0, y, 0.161]} s={[0.46, 0.005, 0.002]} m={<Matte color="#cfd6de" />} shadow={false} />
+        ))}
+        {/* LCD window */}
+        <RB p={[0.09, 0.3, 0.161]} s={[0.12, 0.055, 0.004]} radius={0.003} smooth={3} m={<meshPhysicalMaterial color="#0a0f1a" roughness={0.08} clearcoat={1} />} />
+        <group position={[0.09, 0.3, 0.164]}>
+          {[-0.026, 0.0, 0.026].map((x) => (
+            <B key={x} p={[x, 0, 0]} s={[0.018, 0.03, 0.001]} m={<meshStandardMaterial color="#5ad8ff" emissive="#5ad8ff" emissiveIntensity={1.3} />} shadow={false} />
           ))}
         </group>
-        <B p={[0, 0.42, 0.158]} s={[0.4, 0.6, 0.006]} m={<Matte color="#0f141c" />} shadow={false} />
-        <Fins count={22} size={[0.44, 0.005, 0.008]} gap={0.024} axis="y" p={[0, -0.5, 0.162]} color={brand.trim} metal={0} rough={0.5} />
+        {/* lower intake grille */}
+        <B p={[0, -0.48, 0.159]} s={[0.44, 0.66, 0.004]} m={<Matte color="#e3e8ee" />} shadow={false} />
+        <Fins count={40} size={[0.43, 0.004, 0.007]} gap={0.016} axis="y" p={[0, -0.48, 0.163]} color="#c3ccd6" metal={0} rough={0.6} />
+        {[-0.145, 0, 0.145].map((x) => (
+          <B key={x} p={[x, -0.48, 0.165]} s={[0.004, 0.66, 0.008]} m={<Matte color="#c3ccd6" />} shadow={false} />
+        ))}
       </Part>
-      <Part id="louver" en="Swing vanes" tl="Swing vanes" dir={[0, 0, 1]} dist={0.84} at={[0.12, 0.42, 0.18]}>
-        <group ref={vanes} position={[0, 0.42, 0.17]}>
-          {Array.from({ length: 9 }, (_, i) => (
-            <group key={i} position={[(i - 4) * 0.042, 0, 0]}>
-              <B s={[0.005, 0.58, 0.04]} m={<Plastic color="#c4cbd4" gloss={0.3} />} />
+      <Part id="louver" en="Auto-swing louvres" tl="Auto-swing louvres" dir={[0, 0, 1]} dist={0.84} at={[0.12, 0.64, 0.18]}>
+        <group ref={vanes}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <group key={i} position={[0, 0.525 + i * 0.046, 0.168]}>
+              <B s={[0.42, 0.005, 0.034]} m={<Plastic color={brand.body} gloss={0.3} />} />
             </group>
           ))}
         </group>

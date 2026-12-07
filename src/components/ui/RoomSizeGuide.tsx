@@ -17,6 +17,7 @@ import {
 } from '../../data/roomSizing';
 import type { L3, RoomGroup, RoomInput, RoomPreset, Sun, UnitPick } from '../../data/roomSizing';
 import { btuOf } from '../../data/tclCatalog';
+import { TCL_PRICE_LIST_DATE, php, tclPrice } from '../../data/tclPrices';
 import { isZh, tr } from '../../i18n/tr';
 import { useHVACStore } from '../../store/useHVACStore';
 import type { InspectTarget } from './AirconInspector';
@@ -337,6 +338,7 @@ export function RoomSizeGuide() {
                       <ul>
                         {picks.map((p) => {
                           const share = Math.round(p.loadShare * 100);
+                          const pr = tclPrice(p.model.model);
                           return (
                             <li key={p.model.model}>
                               <button type="button" className="rs-pick" onClick={(e) => open(p, e)}>
@@ -348,6 +350,13 @@ export function RoomSizeGuide() {
                                   <small>
                                     {seriesShort(p.series.name)} · {p.model.hp} HP · {fmt(btuOf(p.model))} BTU/h{p.units > 1 ? ` ${tr('each', 'bawat isa', '每台')}` : ''}
                                   </small>
+                                  {pr && (
+                                    <span className="rs-pick-price">
+                                      <b>{php(pr.price * p.units)}</b>
+                                      <s>{php(pr.srp * p.units)}</s>
+                                      {p.units > 1 && <i>{tr(`for ${p.units}`, `para sa ${p.units}`, `${p.units} 台合计`)}</i>}
+                                    </span>
+                                  )}
                                 </span>
                                 <span className="rs-pick-fit" title={tr('Share of the capacity this room uses', 'Bahagi ng kapasidad na gagamitin', '房间占用的额定冷量比例')}>
                                   <span className="rs-meter" aria-hidden="true">
@@ -372,6 +381,12 @@ export function RoomSizeGuide() {
                     'The % is how much of the unit’s rated capacity the room uses. We keep it at 90% or less, so the unit is not running flat out on a hot afternoon. Tap a model for its 3D view and spec sheet, or the cube for its exploded view.',
                     'Ang % ay kung gaano kalaki sa kapasidad ng unit ang gagamitin ng kwarto. Pinapanatili namin itong 90% pababa para hindi todo-takbo ang unit sa mainit na hapon. Pindutin ang model para sa 3D at specs, o ang cube para sa exploded view.',
                     '百分比表示房间占用该机额定冷量的比例。我们将其控制在 90% 以内，避免炎热午后满负荷运行。点击型号查看 3D 与规格，点击立方体图标查看爆炸图。',
+                  )}
+                  {' '}
+                  {tr(
+                    `Prices: TCL list as of ${TCL_PRICE_LIST_DATE} — discounted price, with TCL's SRP struck through. Unit only; installation is quoted at the survey. Subject to change without prior notice.`,
+                    `Presyo: TCL price list as of ${TCL_PRICE_LIST_DATE} — discounted price, naka-strike ang SRP ng TCL. Unit lang; ang installation ay iko-quote sa survey. Maaaring magbago nang walang abiso.`,
+                    `价格：TCL 2026 年 11 月价目表 — 显示折扣价，划线为 TCL 建议零售价。仅含机组，安装费在勘查时报价。价格如有变动，恕不另行通知。`,
                   )}
                 </p>
               </div>

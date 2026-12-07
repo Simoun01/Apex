@@ -189,10 +189,10 @@ export const TCL_SERIES: TclSeries[] = [
     ],
     warranty: WINDOW_WARRANTY,
     models: [
-      { model: 'TAC-09CWI/IJE2', hp: 1, capacity: 9360, capacityUnit: 'kJ/h', eff: 4.88, effUnit: 'CSPF', charge: 'R32/280g', indoorMm: '489 × 525 × 340' },
-      { model: 'TAC-12CWI/IJE2', hp: 1.5, capacity: 12660, capacityUnit: 'kJ/h', eff: 4.36, effUnit: 'CSPF', charge: 'R32/340g', indoorMm: '489 × 525 × 340' },
-      { model: 'TAC-18CWI/IJE2', hp: 2, capacity: 19000, capacityUnit: 'kJ/h', eff: 4.67, effUnit: 'CSPF', charge: 'R32/520g', indoorMm: '645 × 670 × 440' },
-      { model: 'TAC-24CWI/IJE2', hp: 2.5, capacity: 24000, capacityUnit: 'kJ/h', eff: 4.37, effUnit: 'CSPF', charge: 'R32/630g', indoorMm: '645 × 670 × 440' },
+      { model: 'TAC-09CWI/UJE2', hp: 1, capacity: 9360, capacityUnit: 'kJ/h', eff: 4.88, effUnit: 'CSPF', charge: 'R32/280g', indoorMm: '489 × 525 × 340' },
+      { model: 'TAC-12CWI/UJE2', hp: 1.5, capacity: 12660, capacityUnit: 'kJ/h', eff: 4.36, effUnit: 'CSPF', charge: 'R32/340g', indoorMm: '489 × 525 × 340' },
+      { model: 'TAC-18CWI/UJE2', hp: 2, capacity: 19000, capacityUnit: 'kJ/h', eff: 4.67, effUnit: 'CSPF', charge: 'R32/520g', indoorMm: '645 × 670 × 440' },
+      { model: 'TAC-24CWI/UJE2', hp: 2.5, capacity: 24000, capacityUnit: 'kJ/h', eff: 4.37, effUnit: 'CSPF', charge: 'R32/630g', indoorMm: '645 × 670 × 440' },
     ],
   },
   {

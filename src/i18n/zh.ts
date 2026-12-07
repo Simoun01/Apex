@@ -528,7 +528,6 @@ export const ZH: Record<string, string> = {
   'Previous slide': '上一张',
   'Next slide': '下一张',
   'Social and contact links': '社交与联系方式',
-  'Illustration of a portable air conditioner': '移动式空调示意图',
   'Filter products': '筛选产品',
   'view specs and the 3D model': '查看规格与 3D 模型',
   'View specs · 3D & parts': '查看规格 · 3D 与部件',

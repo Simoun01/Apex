@@ -38,33 +38,10 @@ const CARD_SHOTS: Shot[] = PRODUCT_CARDS.filter((c) => c.model && !productPhoto(
   }),
 );
 
-/** Flat illustration for a product we do not model in 3D (the portable unit). */
-function PortableArt() {
-  return (
-    <svg viewBox="0 0 220 165" className="op-illus" role="img" aria-label={tr('Illustration of a portable air conditioner', 'Ilustrasyon ng portable aircon')}>
-      <defs>
-        <linearGradient id="op-body" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#dde5ef" />
-        </linearGradient>
-      </defs>
-      <path d="M150 48c22-6 40 6 46 22" stroke="#c3cedd" strokeWidth="9" fill="none" strokeLinecap="round" />
-      <rect x="62" y="34" width="84" height="104" rx="12" fill="url(#op-body)" stroke="#cbd5e1" strokeWidth="2" />
-      <rect x="76" y="46" width="56" height="20" rx="6" fill="#16263c" />
-      <text x="104" y="61" textAnchor="middle" fill="#7dd3fc" fontSize="13" fontFamily="monospace">20°C</text>
-      {[82, 94, 106].map((y) => (
-        <rect key={y} x="78" y={y} width="52" height="6" rx="3" fill="#e2e8f0" />
-      ))}
-      <circle cx="78" cy="144" r="6" fill="#334155" />
-      <circle cx="130" cy="144" r="6" fill="#334155" />
-    </svg>
-  );
-}
-
 function CardArt({ card }: { card: ProductCard }) {
   const key = `cat-${card.id}`;
   const rendered = useSyncExternalStore(subscribeShots, () => getShot(key), () => null);
-  if (!card.model) return <PortableArt />;
+  if (!card.model) return <span className="op-skel" />;
   const photo = productPhoto(card.model.brandId, card.model.kind);
   const src = photo ?? rendered;
   return (

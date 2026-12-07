@@ -11,6 +11,7 @@ import type { Brand, BrandId, PartId, UnitKind } from '../../data/airconBrands';
 import { EQUIPMENT_CATALOG } from '../../data/hvacData';
 import { partPrice, peso, priceLineTotal, priceRange } from '../../data/partPrices';
 import { btuOf, hpFromVariant, modelForHp, seriesFor } from '../../data/tclCatalog';
+import { TCL_PRICE_LIST_DATE, php, tclPrice } from '../../data/tclPrices';
 import { MODEL_PARTS, NEEDS_SEPARATE_OUTDOOR, SPLIT_KINDS } from '../../data/modelParts';
 import { useHVACStore } from '../../store/useHVACStore';
 import { ExplodeProvider, InteractionCtx, MODELS, OutdoorCondenser, StudioEnvironment } from '../scene/airconModels';
@@ -567,7 +568,14 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
         ...(model.panelMm ? ([[tr('Panel', 'Panel', '面板'), `${model.panelMm} mm`]] as [string, string][]) : []),
         [tr('Warranty', 'Warranty'), series?.warranty ?? brand.warranty],
         ...(model.comingSoon ? ([[tr('Availability', 'Availability', '上市时间'), model.comingSoon]] as [string, string][]) : []),
-        [tr('Indicative price', 'Tinatayang presyo'), item?.priceEstimatePhp ?? '—'],
+        ...((): [string, string][] => {
+          const pr = tclPrice(model.model);
+          if (!pr) return [[tr('Indicative price', 'Tinatayang presyo', '参考价格'), item?.priceEstimatePhp ?? '—']];
+          return [
+            [tr('Discounted price', 'Discounted price', '折扣价'), `${php(pr.price)} · ${tr('unit only', 'unit lang', '仅机组')}`],
+            [tr('TCL SRP', 'TCL SRP', 'TCL 建议零售价'), `${php(pr.srp)} · ${tr(`as of ${TCL_PRICE_LIST_DATE}`, `as of ${TCL_PRICE_LIST_DATE}`, '2026 年 11 月价目表')}`],
+          ];
+        })(),
       ]
     : [
         [spec.effUnit === 'CSPF' ? 'CSPF' : 'EER', `${spec.eff.toFixed(2)}${spec.effUnit === 'EER' ? ' W/W' : ''}`],
@@ -1042,11 +1050,17 @@ export default function AirconInspector({ target, onClose }: { target: InspectTa
               ))}
             </dl>
             <p className="ai-note">
-              {tr(
-                'Figures above are taken from the TCL CoolPro data sheet for this model. The indicative price is our own estimate, not TCL’s, and is confirmed in writing after a free site assessment.',
-                'Ang mga figures sa itaas ay galing sa TCL CoolPro data sheet ng modelong ito. Ang tinatayang presyo ay sarili naming estimate, hindi galing sa TCL, at kinukumpirma nang nakasulat pagkatapos ng libreng site assessment.',
-                '以上参数取自该型号的 TCL CoolPro 规格书。参考价为我方估算，并非 TCL 官方价格，将在免费现场勘查后以书面报价确认。',
-              )}
+              {model && tclPrice(model.model)
+                ? tr(
+                    `Figures above are taken from the TCL CoolPro data sheet for this model. Prices are from TCL’s price list as of ${TCL_PRICE_LIST_DATE}, for the unit only; installation is quoted after a free site assessment. Prices are subject to change without prior notice.`,
+                    `Ang mga figures sa itaas ay galing sa TCL CoolPro data sheet ng modelong ito. Ang presyo ay mula sa TCL price list as of ${TCL_PRICE_LIST_DATE}, unit lang; ang installation ay iko-quote pagkatapos ng libreng site assessment. Maaaring magbago ang presyo nang walang abiso.`,
+                    '以上参数取自该型号的 TCL CoolPro 规格书。价格取自 TCL 2026 年 11 月价目表，仅含机组；安装费在免费现场勘查后报价。价格如有变动，恕不另行通知。',
+                  )
+                : tr(
+                    'Figures above are taken from the TCL CoolPro data sheet for this model. The indicative price is our own estimate, not TCL’s, and is confirmed in writing after a free site assessment.',
+                    'Ang mga figures sa itaas ay galing sa TCL CoolPro data sheet ng modelong ito. Ang tinatayang presyo ay sarili naming estimate, hindi galing sa TCL, at kinukumpirma nang nakasulat pagkatapos ng libreng site assessment.',
+                    '以上参数取自该型号的 TCL CoolPro 规格书。参考价为我方估算，并非 TCL 官方价格，将在免费现场勘查后以书面报价确认。',
+                  )}
             </p>
 
             <button

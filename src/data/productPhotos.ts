@@ -17,8 +17,9 @@
    ============================================================================ */
 
 export const PRODUCT_PHOTOS: Partial<Record<string, string>> = {
-  // Real photograph supplied by Apex — the floor-standing tower in a living room.
-  'tcl-floor': '/products/tcl-floor.jpg',
+  // The floor-standing card uses the 3D render of the TCL tower: the photo
+  // that was here (public/products/tcl-floor.jpg) was not a TCL product shot.
+  // 'tcl-floor': '/products/tcl-floor.webp',
   // 'tcl-wall': '/products/tcl-wall.webp',
 };
 
